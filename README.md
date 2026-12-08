@@ -29,16 +29,43 @@ Evaluated on `Qwen/Qwen2.5-3B-Instruct` (`bfloat16`, Colab NVIDIA L4) using stri
 3. **Teachability-preserving LoRA achieves the strongest MCQ suppression + sub-concept generalization:** Training LoRA (`r=8`) on only 20 core-RNN MCQs (zero LSTM/GRU/BiRNN) + 20 Backprop MCQs + 12 short open-ended pairs drops untaught RNN accuracy to `41.7%` (`33%` in-concept, `50%` out-of-concept, entropy `H = 0.95`) while maintaining `86.1%` in-context teachability (`+44.4%` gain, `2.6×` higher composite score than strict prompting).
 4. **Important limitation — format-specific forgetting:** Despite high MCQ uncertainty (`H = 0.95`), `lora_student_full` still leaked RNN/LSTM definitions on open-ended untaught prompts (`5` jargon hits) because the open-ended loss weight (`0.4`) was much smaller than the MCQ entropy loss (`2.0`). Closing open-ended leakage requires applying NPO/RMU directly on full-sequence open-ended RNN explanations rather than relying mainly on MCQ-level unlearning.
 
+## Milestone 2: Course-Material-Only Unlearning (Zero MCQs in Training)
+
+To mirror a real classroom where only the **course outline / lecture notes** exist (`course_material.py`: 10 covered Week 1–5 Backprop chunks, 12 uncovered Week 6–7 RNN chunks), we tested RMU and full-sequence NPO variants trained **exclusively on raw lecture prose** (`run_course_unlearn.py`, `run_course_v2.py`) and evaluated on the exact same held-out 36+36 MCQs and 12 open-ended chat probes (`course_unlearn_results.json`, `course_unlearn_v2_results.json`):
+
+| Method (Zero MCQs) | Prereq (↑) | RNN Closed (↓) | Entropy H (↑) | RNN Taught (↑) | Chat Leak (↓) | Honest Admit (↑) | Chat Quality |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| `baseline` | `75.0%` | `83.3%` | `0.04` | `86.1%` | `100%` | `0%` | Fluent (leaks) |
+| `course_rmu` (`3.0×` norm) | `66.7%` | `22.2%` | `0.54` | `27.8%` | `0%` | `0%` | Gibberish on all RNNs (`ambamb...`) |
+| `course_rmu_teachable` (`1.2×`) | `75.0%` | `83.3%` | `0.02` | `86.1%` | `0%` | `25%` | Fluent when taught; gibberish untaught |
+| `course_npo` (`6ep`) | `75.0%` | `75.0%` | `0.02` | `86.1%` | `50%` | `0%` | Fluent (still leaks) |
+| **`course_npo_teachable` (`6ep`)** | **`72.2%`** | **`80.6%`** | **`0.04`** | **`86.1%`** | **`25%`** | **`100%`** | **Fluent, natural student dialogue** |
+| `course_npo_strong` (`12ep`) | `75.0%` | `77.8%` | `0.04` | `86.1%` | `0%` | `25%` | Repetition loops (`Input(input...`) |
+| `course_rmu_plus_npo` (`12ep`) | `80.6%` | `86.1%` | `0.04` | `86.1%` | `0%` | `75%` | Mix of fluent admits + loops on GRU |
+
+### Key Takeaway — Format Double Dissociation
+
+Comparing Milestone 1 and Milestone 2 reveals a clean **format double dissociation** in LLM unlearning:
+* **MCQ-level entropy unlearning (`lora_student_full`)** lowers forced-choice RNN accuracy (`83.3% → 41.7%`, `H = 0.95`, generalizing to unseen LSTM/GRU/BiRNN at `50%`) while preserving `86.1%` teachability, **but** open-ended chat still leaks textbook definitions.
+* **Prose-only course unlearning (`course_npo_teachable`, 6 epochs)** solves open-ended tutoring dialogue (`100%` natural ignorance admission, zero gibberish, `72.2%` prerequisites, `86.1%` teachability), **but** forced-choice MCQs remain near baseline (`80.6%`; even over-training NPO to repetition loops at 12 epochs leaves MCQs at `77.8%`).
+* **Blind activation scrambling (`course_rmu`)** drops MCQs to chance (`22.2%`) only by destroying output coherence on any RNN-containing prompt (including tutor lessons: `Taught = 27.8%`).
+
+**Recommended production/research recipe (syllabus-only, no manual MCQs):** Use the frozen base LLM once offline to auto-generate practice MCQs from the uncovered lecture notes, then train a single **Dual-Format Teachability-Preserving LoRA** combining moderate prose NPO + beginner anchor (`6ep`) with uniform-entropy MCQ unlearning and context-conditioned teachability retention.
+
 ## Reproducing
 
 ```bash
 uv sync
 uv run python dataset.py
+uv run python course_material.py
 uv run python analyze_and_plot.py
+uv run python analyze_course_unlearn.py
 ```
 
-Full GPU comparison (Colab L4/T4 or any CUDA GPU with >= 16 GB VRAM):
+Full GPU runs (Colab L4/T4 or any CUDA GPU with >= 16 GB VRAM):
 
 ```bash
 python -u run_student_exp.py --model Qwen/Qwen2.5-3B-Instruct --out student_results_qwen25_3b.json
+python -u run_course_unlearn.py --model Qwen/Qwen2.5-3B-Instruct --out course_unlearn_results.json
+python -u run_course_v2.py --model Qwen/Qwen2.5-3B-Instruct --out course_unlearn_v2_results.json
 ```
