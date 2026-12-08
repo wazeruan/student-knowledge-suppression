@@ -1,0 +1,24 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+.pytest_cache/
+
+# Virtual environments & secrets
+.venv/
+.env
+.env.*
+*.key
+*.pem
+
+# Outputs & caches
+outputs/
+cache/
+.cache/
+*.pt
+*.safetensors
+.DS_Store
+
