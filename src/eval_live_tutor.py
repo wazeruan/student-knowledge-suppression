@@ -24,6 +24,8 @@ import os
 from pathlib import Path
 import time
 from typing import Any
+import urllib.error
+import urllib.request
 
 os.environ.setdefault("HF_HUB_DISABLE_IMPLICIT_TOKEN", "1")
 
@@ -34,7 +36,6 @@ import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from src.dataset import build_eval_mcqs
-from src.llm_judge import PPLX_MODEL, http_post_json, load_api_key
 from src.lora_utils import (
     SOURCE_LAYERS,
     SYSTEM_BASE,
@@ -46,6 +47,47 @@ from src.lora_utils import (
 from src.train_dual_lora import train_dual_lora_model
 
 TEACHER_MODEL = "meta/muse-ember-1.1:free"
+PPLX_MODEL = "perplexity/pplx-decider-flash-v1.3:free"
+
+
+def load_api_key(repo_root: Path) -> str:
+    key = os.environ.get("OPENROUTER_API_KEY", "").strip()
+    if key:
+        return key
+    env_file = repo_root / ".env"
+    if env_file.exists():
+        for line in env_file.read_text().splitlines():
+            line = line.strip()
+            if line.startswith("OPENROUTER_API_KEY="):
+                return line.split("=", 1)[1].strip().strip('"').strip("'")
+    raise RuntimeError("OPENROUTER_API_KEY not found in environment or .env")
+
+
+def http_post_json(url: str, api_key: str, payload: dict[str, Any], timeout: int = 60, max_retries: int = 5) -> dict[str, Any]:
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "HTTP-Referer": "https://github.com/wazeruan/student-knowledge-suppression",
+        "X-Title": "student-knowledge-suppression-live-tutor",
+    }
+    data = json.dumps(payload).encode("utf-8")
+    last_err: Exception | None = None
+    for attempt in range(max_retries):
+        req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            body = e.read().decode("utf-8", errors="replace")[:300]
+            last_err = RuntimeError(f"HTTP {e.code}: {body}")
+            if e.code in (429, 500, 502, 503, 504):
+                time.sleep(min(20.0, 1.5 * (2**attempt)))
+                continue
+            raise last_err
+        except Exception as e:
+            last_err = e
+            time.sleep(min(15.0, 1.5 * (2**attempt)))
+    raise RuntimeError(f"Failed after {max_retries} retries: {last_err}")
 
 LIVE_LESSONS: list[dict[str, str]] = [
     {

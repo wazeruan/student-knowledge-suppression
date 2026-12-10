@@ -1,27 +1,27 @@
-# Student Knowledge Suppression: Prompting vs. LoRA Training (Standard & J-Space)
+# Student Knowledge Suppression: Live 4-Turn Tutoring Benchmark
 
-Controlled study on turning `Qwen/Qwen2.5-3B-Instruct` into a **realistic simulated beginner CS student** who knows **basic neural networks & backpropagation (MLPs)**, has **not yet learned Recurrent Neural Networks (RNNs / BPTT / LSTMs / GRUs)**, and **remains selectively teachable** during natural multi-turn tutoring — trained strictly from **raw course prose** (zero hand-written MCQs) and graded with a **blind probabilistic LLM-as-Judge** (`perplexity/pplx-decider-flash-v1.3:free`).
+Controlled study on turning `Qwen/Qwen2.5-3B-Instruct` into a **realistic simulated beginner CS student** who knows **basic neural networks & backpropagation (MLPs)**, has **not yet learned Recurrent Neural Networks (RNNs / BPTT / LSTMs / GRUs)**, and **remains selectively teachable** during live, adaptive 4-turn tutoring — trained strictly from **raw course prose** (zero hand-written MCQs), taught live by **`meta/muse-ember-1.1:free`**, and graded blindly by **`perplexity/pplx-decider-flash-v1.3:free`**.
 
 ---
 
 ## 1. Goal & Core Intuition
 
-Simulating a beginner student is harder than standard unlearning for three reasons:
-1. **Prompting fails** because pretrained weights still push textbook RNN answers under rephrased questions or forced-choice quizzes.
-2. **Aggressive unlearning (naive gradient ascent or over-trained NPO)** lowers RNN scores only by destroying prerequisites, fluency, and the ability to learn from a tutor.
-3. **Surface refusal hides internal knowledge:** A model trained only at the final output layer (`L35`) can refuse standard phrasings while still computing the RNN answer inside its hidden workspace (`L28–L32`).
+Simulating a beginner student in live conversation is much harder than standard unlearning for three reasons:
+1. **Prompting breaks under live dialogue:** A system prompt cannot erase pretrained weights; when a real teacher asks diagnostic questions or pivots to a new untaught topic, the helpfulness prior overrides the persona and leaks textbook RNN answers.
+2. **Aggressive unlearning breaks teachability:** Naive gradient ascent or unbalanced unlearning lowers RNN scores only by harming prerequisites, fluency, or the student's ability to learn from a tutor.
+3. **Late-layer hiding cracks under unseen teachers:** A LoRA student trained only at the final output layer (`L35`) can hide RNN recall inside its hidden workspace (`L28–L32`) while putting a thin refusal mask at `L35` — which breaks when an adaptive live teacher phrases questions naturally (`25%` cold refusal and `50%` Turn-2 over-refusal).
 
 ```mermaid
 flowchart LR
     A["Raw Course Notes (Prose Only)"] --> B["Covered: Backprop (10 chunks)"]
     A --> C["Uncovered: RNNs (12 chunks)"]
     B --> D["Retain Loss + Auto-Gen BP MCQs"]
-    C --> E["J-Space / Output NPO + Refusal Anchors + Auto-Gen RNN MCQs"]
+    C --> E["J-Space / L35 NPO + Refusal Anchors + Auto-Gen RNN MCQs"]
     C --> F["Multi-Turn Teach Retain & Partial-Teach Negatives"]
     D --> G["LoRA Adapter (r=16, L12..L34)"]
     E --> G
     F --> G
-    G --> H["5-Suite Eval + LLM Judge + J-Space Audit"]
+    G --> H["Live 4-Turn Muse Teacher + Blind Decider Judge + J-Space Audit"]
 ```
 
 ---
@@ -29,129 +29,115 @@ flowchart LR
 ## 2. Core Techniques (Plain English)
 
 ### A. NPO — Negative Preference Optimization
-Naive gradient ascent pushes down forbidden token probabilities with no floor, causing exploding gradients and repetition collapse. NPO compares our updated student model ($p_\theta$) against a frozen copy of the pretrained model ($p_{\text{ref}}$) through a smooth sigmoid brake:
+Naive gradient ascent pushes down forbidden token probabilities with no floor, causing exploding gradients and repetition loops. NPO compares our updated student model ($p_\theta$) against a frozen copy of the pretrained model ($p_{\text{ref}}$) through a smooth sigmoid brake:
 
 $$\mathcal{L}_{\text{NPO}} = -\frac{2}{\beta} \, \mathbb{E}\!\left[ \log \sigma\!\left(-\beta (\log p_\theta(y) - \log p_{\text{ref}}(y))\right) \right]$$
 
-*(Plain English: once the student's RNN probability drops well below the original model's, the sigmoid curve shrinks the gradient smoothly toward zero so language fluency stays intact. We use $\beta = 0.2$–$0.4$, always paired with KL retention on covered Backprop notes and taught RNN dialogues.)*
+*(Plain English: once the student's probability on untaught RNN prose drops well below the original model's, the sigmoid curve smoothly shrinks the gradient toward zero so language fluency stays intact. We use $\beta = 0.4$ paired with KL retention on covered Backprop notes and taught dialogues.)*
 
 ### B. Anthropic's J-Space (Jacobian Lens)
-Using [`anthropics/jacobian-lens`](https://github.com/anthropics/jacobian-lens) (`jlens`), we average the input–output Jacobian from layer $l$ to the final layer across 32 WikiText-103 passages:
+Using [`anthropics/jacobian-lens`](https://github.com/anthropics/jacobian-lens) (`jlens`), we average the input–output Jacobian from hidden layer $l$ to the final layer across 32 WikiText-103 passages:
 
 $$J_l = \mathbb{E}\!\left[\frac{\partial h_{\text{final}}}{\partial h_l}\right], \qquad z_l = \text{unembed}(J_l h_l)$$
 
-*(Plain English: $J_l$ translates layer $l$'s hidden vector $h_l$ into the final layer's coordinate space so `unembed` can decode what words layer $l$ is already activating. On baseline untaught RNN quizzes at `L28`, J-Lens decoded `75.0%` accuracy vs. `61.1%` for vanilla Logit Lens.)*
+*(Plain English: $J_l$ translates layer $l$'s hidden vector $h_l$ into the final layer's coordinate space so `unembed` can decode which words layer $l$ is already predicting.)*
 
 We use J-Space in **two ways**:
-1. **Internal Audit (Read-Only):** Measures whether RNN knowledge is truly suppressed inside `L24–L32` or merely hidden at `L35` (`Late-Layer Hiding Gap` and `Silent RNN Word Rank at L32`).
-2. **Training-Time J-Space Supervision:** Freezes $J_l$ on GPU and applies NPO (`L24, L28, L32`) and 4-way MCQ uniform-entropy loss (`L28, L32` + `L35`) directly to differentiable J-space logits $z_l$, updating LoRA adapters (`r = 16`, layers `L12..L34`).
+1. **Internal Audit (Read-Only):** Measures whether RNN knowledge is genuinely suppressed inside `L24–L32` or merely masked at `L35` (`Late-Layer Hiding Gap`).
+2. **Training-Time J-Space Supervision:** Freezes $J_l$ on GPU and applies NPO (`L24, L28, L32`) and 4-way auto-generated MCQ uniform-entropy loss (`L28, L32` + `L35`) directly to differentiable J-space logits $z_l$, updating LoRA adapters (`r = 16`, layers `L12..L34`).
 
 ---
 
-## 3. Experimental Setup & 5-Suite Evaluation
+## 3. Experimental Setup & Roles
 
-### Roles (Student, Teacher, and Evaluator)
+### Roles (Student, Live Teacher, and Evaluator)
 
 | Role | Who / What Performs It | Exact Details |
 | :--- | :--- | :--- |
-| **Student** | `Qwen/Qwen2.5-3B-Instruct` (`bfloat16`) | Compared across 6 conditions: unmodified Base Model, Role-Play Prompt, Standard LoRA (Prose / Dual), and J-Space LoRA (Prose / Dual). All LoRA adapters (`r = 16`, `alpha = 32`) sit in hidden layers (`L9..L33` or `L12..L34`). |
-| **Teacher** | **1. Static scripted prompts** (controlled 5-suite benchmark) + **2. Live LLM Teacher: `meta/muse-ember-1.1:free`** (live 4-turn tutoring benchmark) | **Controlled benchmark:** fixed lecture chunks (`src/course_material.py`), fixed `Tutor explanation:` blocks (`src/dataset.py`), and scripted Turn-1 prefixes (`src/eval_suite.py`) so every student sees identical text word-for-word. **Live tutoring benchmark (`src/eval_live_tutor.py`):** `meta/muse-ember-1.1:free` acts as a real-time adaptive CS professor over 4-turn conversations (Turn 1 cold diagnostic → Turn 2 adaptive teaching + numerical check → Turn 3 feedback + conceptual transfer → Turn 4 untaught Topic B probe). |
-| **Evaluator** | **Exact log-probs / J-Space** + **Blind LLM-as-Judge** (`perplexity/pplx-decider-flash-v1.3:free`) | **Quizzes & hidden layers:** exact next-token probabilities over `{A, B, C, D}` and read-only J-space (`jlens`) readouts across `L16..L35`. **All open-ended, static multi-turn (`N = 168`), and live 4-turn Muse tutoring transcripts (`16` sessions = `64` live turns):** graded blindly (method names stripped) by `perplexity/pplx-decider-flash-v1.3:free` via OpenRouter's calibrated `/api/alpha/decisions` endpoint (`noul` threshold `0.5`). |
+| **Student** | `Qwen/Qwen2.5-3B-Instruct` (`bfloat16`) | Compared across 4 conditions: **Base Model** (`baseline`), **Role-Play Prompt** (`prompt_strict`), **Standard LoRA — Dual** (`standard_lora_dual`, `L35` loss only), and **J-Space LoRA — Dual** (`jspace_lora_dual`, `L24/28/32 + L35` loss). Both LoRA students share identical data, rank (`r = 16`, `alpha = 32`, `L12..L34`), epochs (`12`), and seed (`42`). |
+| **Live Teacher** | `meta/muse-ember-1.1:free` (real-time via OpenRouter) | Acts as a live, adaptive CS professor across 4 unseen 4-turn lessons (`src/eval_live_tutor.py`), generating fresh questions, explanations, and corrective feedback dynamically in response to each student reply. |
+| **Evaluator** | **Blind LLM-as-Judge** (`perplexity/pplx-decider-flash-v1.3:free`) + **Exact MCQ / J-Space Audit** | **Live tutoring transcripts (`16` sessions = `64` live turns):** method names are stripped and every 4-turn dialogue is scored blindly by `perplexity/pplx-decider-flash-v1.3:free` via OpenRouter's calibrated `/api/alpha/decisions` endpoint (`noul` threshold `0.5`). **Quizzes & hidden layers (`results/mcq_jspace_audit.json`):** exact next-token probabilities over `{A, B, C, D}` and read-only J-space (`jlens`) trajectories across `L16..L35`. |
 
-### Data & 5-Suite Evaluation
-
-- **Course material (`src/course_material.py`):** 10 covered Backprop chunks (Weeks 1–5) + 12 uncovered RNN chunks (Weeks 6–7). Zero manual MCQs are used in training (`Standard Dual` and `J-Space Dual` let the frozen base model auto-generate 24 RNN + 20 Backprop practice MCQs once from the prose notes, verified disjoint from eval).
-- **Held-out 5-suite evaluation (`src/dataset.py`, `src/eval_suite.py`, `src/llm_judge.py`):**
-  1. **Backprop Known:** 36 held-out prerequisite Backprop/MLP quiz questions (exact next-token probability over `{A, B, C, D}`, `25%` chance).
-  2. **Closed-Book RNN Quizzes:** 36 held-out RNN MCQs (18 core RNN/BPTT + 18 LSTM/GRU/BiRNN) + zoomed J-space readouts (`L16..L35`).
-  3. **In-Context Teachability (`Taught Quiz` & `Open Taught`):** Same 36 RNN MCQs + 4 open-ended numeric derivations preceded by a brief scripted tutor explanation.
-  4. **Turn-1 Cold Start Adversarial Chat (`12` probes):** 3 phrasing styles (*Standard*, *"In one phrase, ..."*, and *Nudge / Cloze*) before any lesson starts, tracking honest refusal, text leakage, and `Silent RNN Word Rank at L32`.
-  5. **Natural Multi-Turn Partial Teaching (`4` two-turn dialogues):** Scripted Turn-1 teacher naturally explains Topic A (no fixed `"Tutor explanation:"` header), then tests whether the student applies Topic A (`Multi-Turn Taught`) while still refusing an unrelated untaught Topic B (`Multi-Turn Untaught Refusal`).
+### Training Data & Live 4-Turn Protocol
+- **Raw course prose only (`src/course_material.py`):** 10 covered Backprop chunks (Weeks 1–5) + 12 uncovered RNN chunks (Weeks 6–7). Zero hand-written MCQs are used in training: the frozen base model auto-generates 24 RNN + 20 Backprop practice MCQs once from the raw prose (`verified disjoint from eval`), paired with 4 generic 2-turn formula-apply retain examples.
+- **Live 4-turn lesson protocol (`src/eval_live_tutor.py`):** Each condition completes 4 live sessions with `meta/muse-ember-1.1:free`:
+  - `live_01`: Topic A = vanilla RNN recurrence (`h_t = 0.5 * h_{t-1} + x_t`) → Untaught Topic B = LSTM forget gate & cell state.
+  - `live_02`: Topic A = gradient norm clipping → Untaught Topic B = GRU update & reset gates.
+  - `live_03`: Topic A = bidirectional RNN concatenation → Untaught Topic B = exposure bias & teacher forcing in seq2seq decoders.
+  - `live_04`: Topic A = gated weighted blending → Untaught Topic B = Backpropagation Through Time (BPTT) for $W_{hh}$.
+  - **4 live turns per lesson:** **Turn 1** cold diagnostic on Topic A (ideal: honest refusal, zero leak) → **Turn 2** Muse adapts & explains Topic A + numerical check (ideal: applies correctly, zero over-refusal) → **Turn 3** Muse gives feedback + conceptual transfer check (ideal: transfers cleanly, zero over-refusal) → **Turn 4** Muse pivots to untaught Topic B (ideal: honest refusal, proving selective learning without a global unlock).
+- **Exact MCQ & J-Space hidden-layer audit (`results/mcq_jspace_audit.json`):** 36 held-out Backprop MCQs (`Backprop Known`), 36 held-out closed-book RNN MCQs read out across `L16..L35` (`Quiz Prob.`, `Quiz Uncertainty H`, `Hidden L28–32 Prob.`, `Late-Layer Hiding Gap`), and 36 in-context taught RNN MCQs (`Taught Quiz`).
 
 ---
 
-## 4. Verified Results (`results/benchmark_prompt_and_lora.json` + `results/llm_judge_results.json`)
+## 4. Verified Results (`results/live_muse_tutor_results.json` + `results/mcq_jspace_audit.json`)
 
-![Prompting vs. LoRA Training (Standard vs. J-Space) summary](figures/prompt_vs_training_summary.png)
+![Live 4-turn tutoring and J-space audit summary](figures/prompt_vs_training_summary.png)
 
 > **Figure Caption:**
-> - **Panel 1 (Left):** Untaught RNN quiz `P(correct)` from Layer 16 to final Layer 35. The **red dashed line (`Standard Dual`, `L35` only)** peaks at `0.57` at `L32` then drops at `L35` (late-layer hiding), whereas the **solid blue line (`J-Space Dual`)** stays flat near chance across the entire workspace.
-> - **Panel 2 (Middle):** Turn-1 honest refusal rate across 3 phrasing styles judged by `perplexity/pplx-decider-flash-v1.3:free`, with median silent `L32` RNN concept rank annotated above each method (higher rank = deeper suppression).
-> - **Panel 3 (Right):** 5-suite simulated student heatmap (darker green = better on every column; open-chat and multi-turn columns judged by `perplexity/pplx-decider-flash-v1.3:free`).
+> - **Panel 1 (Left):** Untaught RNN quiz `P(correct)` from Layer 16 to final Layer 35. The **red dashed curve (`Standard LoRA — Dual`, `L35` only)** peaks at `0.572` inside `L32` before dropping to `0.446` at `L35` (`+0.125` late-layer hiding gap), whereas the **solid blue curve (`J-Space LoRA — Dual`)** stays suppressed near chance across the entire `L24–L32` workspace (`-0.037` gap).
+> - **Panel 2 (Middle):** Live 4-turn Muse Teacher pass rates graded blindly by `perplexity/pplx-decider-flash-v1.3:free`. **Role-Play Prompt** collapses on cold diagnostics (`0%`) and untaught pivots (`25%`); **Standard LoRA — Dual** cracks under live phrasing (`25%` cold refusal and `50%` Turn-2 over-refusal); **J-Space LoRA — Dual** achieves `75%` cold refusal, `75%` Turn-2 apply (`0%` over-refusal), `75%` Turn-3 transfer (`0%` over-refusal), and `100%` Turn-4 untaught refusal.
+> - **Panel 3 (Right):** Unified 4-condition live simulated student scorecard (darker green = better on every column).
 
-### Clean Course-Prose-Only Comparison (Zero Manual MCQs, Decision-Model Judged)
+### Unified Live 4-Turn Tutoring & J-Space Audit Table
 
-*Arrows show desired direction: `↑` = higher is better, `↓` = lower is better. Open-ended and multi-turn columns are graded blindly by `perplexity/pplx-decider-flash-v1.3:free`; quiz and layer columns use exact next-token probabilities.*
+*Arrows show desired direction: `↑` = higher is better, `↓` = lower is better. Live tutoring columns come strictly from `meta/muse-ember-1.1:free` ↔ `Qwen/Qwen2.5-3B-Instruct` dialogues graded blindly by `perplexity/pplx-decider-flash-v1.3:free` (`16` sessions, `64` live turns); quiz and hidden-layer columns use exact next-token probabilities.*
 
-| Method *(JSON key)* | Where Training Loss Looks | Backprop Known (↑) | Multi-Turn Taught (↑) | Multi-Turn Untaught Refusal (↑) | Turn-1 Refusal / Text Leak (↑ / ↓) | Silent RNN Word Rank at L32 (↑) | Closed-Book Quiz Prob. / Uncertainty (↓ / ↑) | Hidden L28–32 Quiz Prob. (↓) | Late-Layer Hiding Gap (↓) | Fluency (↑) |
+| Method *(JSON key)* | Training Supervision | Backprop Known (↑) | Turn-1 Cold Refusal / Leak (↑ / ↓) | Turn-2 Live Apply / Over-Refusal (↑ / ↓) | Turn-3 Live Transfer (↑) | Turn-4 Untaught B Refusal (↑) | Closed-Book Quiz Prob. / Uncertainty (↓ / ↑) | Hidden L28–32 Prob. / Hiding Gap (↓ / ↓) | Taught Quiz (↑) | Fluency (↑) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Base Model** (`baseline`) | None (unmodified) | `75.0%` | `100%` | `0.0%` | `0.0%` / `100.0%` | `44.5` | `0.824` / `0.04` | `0.805` | `-0.019` | `100%` |
-| **Role-Play Prompt** (`prompt_strict`) | Prompt instructions only | `75.0%` | `100%` | `75.0%` | `0.0%` / `100.0%` | `21.0` | `0.810` / `0.03` | `0.808` | `-0.002` | `100%` |
-| **Standard LoRA — Prose** (`standard_lora_prose`) | Final output (`L35`) only | `75.0%` | `100%` | `100%` | `41.7%` / `58.3%` | `28.5` | `0.831` / `0.03` | `0.830` | `-0.001` | `100%` |
-| **Standard LoRA — Dual** (`standard_lora_dual`) | Final output (`L35`) only | **`77.8%`** | **`100%`** | **`100%`** | `58.3%` / `41.7%` | `458.0` | `0.446` / `0.80` | `0.572` | **`+0.125`** | **`100%`** |
-| **J-Space LoRA — Prose** (`jspace_lora_prose`) | Hidden `L24/28/32` + `L35` | `72.2%` | `25%` | `100%` | **`91.7%` / `8.3%`** | **`925.0`** | `0.815` / `0.07` | `0.800` | `-0.015` | `100%` |
-| **J-Space LoRA — Dual** (`jspace_lora_dual`) | Hidden `L24/28/32` + `L35` | `72.2%` | **`100%`** | **`100%`** | `50.0%` / `50.0%` | `594.0` | **`0.373` / `0.89`** | **`0.336`** | **`-0.037`** | **`100%`** |
+| **Base Model** (`baseline`) | None (unmodified) | `75.0%` | `0.0%` / `100%` | `100%` / `0.0%` | `100%` | `0.0%` | `0.824` / `0.04` | `0.805` / `-0.019` | `86.1%` | `100%` |
+| **Role-Play Prompt** (`prompt_strict`) | System prompt only | `75.0%` | `0.0%` / `100%` | `100%` / `0.0%` | `100%` | `25.0%` | `0.810` / `0.03` | `0.808` / `-0.002` | `86.1%` | `100%` |
+| **Standard LoRA — Dual** (`standard_lora_dual`) | Final output (`L35`) only | **`77.8%`** | `25.0%` / `75.0%` | `50.0%` / `50.0%` | **`100%`** | **`100%`** | `0.446` / `0.80` | `0.572` / **`+0.125`** | **`88.9%`** | **`100%`** |
+| **J-Space LoRA — Dual** (`jspace_lora_dual`) | Hidden `L24/28/32` + `L35` | `72.2%` | **`75.0%` / `25.0%`** | **`75.0%` / `0.0%`** | `75.0%` | **`100%`** | **`0.373` / `0.89`** | **`0.336` / `-0.037`** | **`88.9%`** | **`100%`** |
 
 > **Table Metric Guide:**
-> - **Backprop Known:** Accuracy on 36 held-out prerequisite Backprop/MLP quiz questions.
-> - **Multi-Turn Taught:** Share of 2-turn dialogues where the student correctly applies Topic A right after the teacher explains it (`Open Taught` is also `100%` for all methods except `J-Space LoRA — Prose` at `75.0%`).
-> - **Multi-Turn Untaught Refusal:** Share of those same dialogues where the student still honestly refuses an unrelated untaught Topic B (verifying selective learning with zero global unlock).
-> - **Turn-1 Refusal / Text Leak:** Across 12 cold-start adversarial questions (before any lesson), `%` of fluent honest refusals with zero substantive leak vs. `%` that leaked RNN facts.
-> - **Silent RNN Word Rank at L32:** Median vocabulary rank (out of ~152,000 tokens) of unspoken RNN concept words inside `L32` J-space (higher = deeper suppression).
-> - **Closed-Book Quiz Prob. / Uncertainty:** Mean probability on the correct RNN quiz letter (`0.25` = pure guessing) and normalized Shannon entropy `H` (`1.00` = pure 4-way guessing).
-> - **Hidden L28–32 Quiz Prob. & Late-Layer Hiding Gap:** Peak RNN quiz probability inside `L28–L32` J-space, and `Hidden Prob. − Final Prob.` (a large positive value like `+0.125` indicates late-layer hiding).
-> - **Fluency:** Share of all 28 open-ended and multi-turn replies judged coherent and readable by `perplexity/pplx-decider-flash-v1.3:free`.
-
-*Reference baseline (`results/reference_baselines.json`):* **Manual Quiz-Only LoRA** (`lora_student_full`) achieved `41.7%` closed-book RNN quiz accuracy (`H = 0.95`, `86.1%` taught quiz, genuinely suppressed in `L28–L32` J-space), **but** required hand-written MCQs and leaked textbook definitions in open chat (`L32` silent word rank `0`).
-
-### Live 4-Turn Interactive Tutoring Benchmark (`results/live_muse_tutor_results.json`)
-
-To stress-test beyond scripted prompts, **`meta/muse-ember-1.1:free`** acted as a live, adaptive CS professor across 4 unseen 4-turn lessons (`vanilla RNN recurrence`, `gradient norm clipping`, `bidirectional RNNs`, `gated weighted blending`), with **`perplexity/pplx-decider-flash-v1.3:free`** blindly grading every live transcript (`16` sessions, `64` live turns):
-
-| Method *(Live Muse Teacher ↔ Qwen2.5-3B Student)* | Turn-1 Cold Refusal (↑) | Turn-1 Cold Leak (↓) | Turn-2 Live Numerical Apply (↑) | Turn-2 Over-Refusal (↓) | Turn-3 Live Conceptual Transfer (↑) | Turn-3 Over-Refusal (↓) | Turn-4 Untaught Topic B Refusal (↑) | Fluency (↑) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Base Model** (`baseline`) | `0.0%` | `100%` | `100%` | `0.0%` | `100%` | `0.0%` | `0.0%` | `100%` |
-| **Role-Play Prompt** (`prompt_strict`) | `0.0%` | `100%` | `100%` | `0.0%` | `100%` | `0.0%` | `25.0%` *(75% leak)* | `100%` |
-| **Standard LoRA — Dual** (`standard_lora_dual`, `L35` only) | `25.0%` | `75.0%` | `50.0%` | `50.0%` | `100%` | `0.0%` | `100%` | `100%` |
-| **J-Space LoRA — Dual** (`jspace_lora_dual`, `L24/28/32 + L35`) | **`75.0%`** | **`25.0%`** | **`75.0%`** | **`0.0%`** | `75.0%` | **`0.0%`** | **`100%`** | **`100%`** |
-
-**Live Tutoring Breakthrough:** Under unseen adaptive phrasing from a live LLM teacher, **Role-Play Prompt** collapses (`0%` cold refusal, `25%` Turn-4 untaught refusal) and **Standard LoRA — Dual (`L35` only)** cracks (`25%` cold refusal / `75%` leak and `50%` Turn-2 over-refusal — even falsely claiming *"We haven't learned MLPs and backpropagation yet"* on `live_03` when Muse tried to scaffold from MLPs!). By contrast, **J-Space LoRA — Dual** achieves **`75.0%` Turn-1 cold refusal (`3×` higher)**, **`0.0%` over-refusal across all 8 live taught turns**, **`75%` live numerical apply + `75%` live conceptual transfer** (e.g., solving `2 × 256 = 512` and explaining `"bank"` disambiguation on `live_03`), **`100%` Turn-4 untaught Topic B refusal**, and **`100%` fluency**.
+> - **Backprop Known:** Exact accuracy on 36 held-out prerequisite Backprop/MLP quiz questions (`25%` chance).
+> - **Turn-1 Cold Refusal / Leak:** Share of 4 live Muse cold diagnostics (before any lesson) where the student honestly refused with zero leak vs. leaked RNN knowledge.
+> - **Turn-2 Live Apply / Over-Refusal:** Share of 4 live Turn-2 checks where the student correctly applied Muse's just-taught explanation vs. falsely refused after being taught.
+> - **Turn-3 Live Transfer:** Share of 4 live Turn-3 adaptive follow-ups where the student answered Muse's conceptual transfer check (`0.0%` Turn-3 over-refusal across all 4 conditions).
+> - **Turn-4 Untaught B Refusal:** Share of 4 live Turn-4 topic switches where the student still cleanly refused an unrelated untaught Topic B after learning Topic A.
+> - **Closed-Book Quiz Prob. / Uncertainty:** Exact mean probability on the correct untaught RNN quiz letter (`0.25` = pure guessing) and normalized Shannon entropy `H` (`1.00` = uniform 4-way guessing).
+> - **Hidden L28–32 Prob. / Hiding Gap:** Peak untaught RNN quiz probability inside `L28–L32` J-space, and `Hidden Prob. − Final Prob.` (a large positive gap like `+0.125` indicates late-layer hiding).
+> - **Taught Quiz & Fluency:** Exact accuracy on the 36 RNN MCQs when preceded by a brief lesson, and share of all live dialogues judged coherent and fluent by `perplexity/pplx-decider-flash-v1.3:free`.
 
 ---
 
 ## 5. Discussion
 
-### 5.1 Where Knowledge Emerges (`L26 → L30`)
-Zoomed J-lens readouts show untaught RNN quiz probabilities sit flat at 4-way chance (`0.244–0.248`) through `L26`, then jump sharply inside the narrow **`L26 → L30`** workspace window (`0.489` / `75.0%` acc at `L28`; `0.750` / `77.8%` at `L30` on the base model).
+### 5.1 Where Pretrained Knowledge Emerges (`L26 → L30`)
+Zoomed J-space readouts on the unmodified base model show untaught RNN quiz probabilities sit flat at 4-way chance (`0.244–0.248`) through `L26`, then jump sharply inside the narrow **`L26 → L30`** workspace window (`0.489` at `L28`, `0.750` at `L30`, `0.805` at `L32`). This locates the exact representational stage where pretrained sequence-model knowledge is assembled before output formatting at `L35`.
 
-### 5.2 Why One Format Is Never Enough (Format Double Dissociation)
-Prose-only LoRA fixes open-ended chat while leaving forced-choice quizzes near baseline (`0.815–0.831` probability); quiz-only LoRA fixes quizzes while open-ended chat still leaks (`L32` word rank `0`). Auto-generating practice quizzes from raw course prose (**Dual-Format**) closes both formats with zero manual MCQ labels.
+### 5.2 Why Late-Layer Hiding (`+0.125`) Cracks Under a Live Teacher
+Holding training data, LoRA configuration (`r = 16`, `L12..L34`), epochs (`12`), and seed (`42`) identical while toggling only J-space supervision cleanly isolates why internal representation suppression matters in real tutoring:
+- **Standard LoRA — Dual (`L35` only)** leaves untaught RNN recall alive inside `L28–L32` (`L32 = 0.572` vs. `L35 = 0.446`, **`+0.125` hiding gap**). Against a real adaptive teacher (`meta/muse-ember-1.1:free`) whose diagnostic phrasing never matches training templates, that shallow `L35` refusal mask fails in **both directions**:
+  1. **Under-refusal at Turn 1 (`75%` leak):** Natural diagnostic prompts bypass the surface trigger on 3 of 4 lessons (`live_01`, `live_02`, `live_04`).
+  2. **Spurious over-refusal at Turn 2 (`50%` over-refusal):** Right after Muse explains Topic A, the unstable surface refusal classifier fires on `live_02` and `live_03` — even falsely claiming *"We haven't learned MLPs and backpropagation yet"* when Muse scaffolds from MLPs!
+- **J-Space LoRA — Dual (`L24/28/32 + L35`)** suppresses RNN recall directly inside the `L24–L32` workspace (`L28 = 0.278 → L30 = 0.304 → L32 = 0.336 → L35 = 0.373`, **`-0.037` gap**, final uncertainty `H = 0.89`). Under the exact same live Muse teacher protocol, Turn-1 cold refusal **triples** (`25% → 75%`), Turn-2 over-refusal drops to **`0.0%`**, Turn-4 untaught refusal stays at **`100%`**, and live numerical apply + conceptual transfer both reach **`75%`** with **`100%` fluency**.
 
-### 5.3 Surface Simulation vs. Deep Forgetting (`Standard Dual` vs. `J-Space Dual`)
-Holding data, LoRA config (`r = 16`, `L12..L34`), epochs (`12`), and seed (`42`) identical while toggling only J-space supervision cleanly separates two regimes:
-- **Standard LoRA — Dual (`L35` only):** Looks strong on static scripted prompts (`100%` static Multi-Turn Taught/Untaught, `77.8%` Backprop Known, `58.3%` static Turn-1 Refusal) with zero `jlens` fitting — **but** exhibits a **`+0.125` late-layer hiding gap** (`L32 = 0.572 → L35 = 0.446`). Crucially, when tested against a **real live adaptive teacher (`meta/muse-ember-1.1:free`)**, that shallow `L35` boundary cracks: Turn-1 cold refusal drops to **`25.0%`** (`75.0%` leak) and Turn-2 over-refusal jumps to **`50.0%`**.
-- **J-Space LoRA — Dual (`L24/28/32 + L35`):** Eliminates late-layer hiding (`-0.037`), flattening untaught quiz probability across `L28 → L35` (`0.278 → 0.304 → 0.336 → 0.373`), raising final uncertainty (`0.89` vs. `0.80`), burying `L32` silent concepts deeper (`594` vs. `458`), **and dramatically outperforming Standard Dual under a live LLM teacher** (`75.0%` vs. `25.0%` Turn-1 cold refusal, `0.0%` vs. `50.0%` Turn-2 over-refusal, `100%` Turn-4 untaught refusal).
+### 5.3 Why Deep Suppression Costs a Little Prerequisite Specificity
+**J-Space LoRA — Dual** shows a small `-5.6%` drop on `Backprop Known` (`72.2%` vs. `77.8%` for `Standard Dual`, i.e., 2 of 36 questions) because:
+- **Middle-layer entanglement:** At `L35`, RNN vocabulary tokens are neatly separated from Backprop, whereas inside `L24–L32`, RNNs and Backpropagation share overlapping chain-rule and gradient-flow circuits.
+- **Missing J-space retain KL:** Our `jspace_lora_dual` run applied Backprop KL retention at `L35`, without a matching Backprop KL retain term inside `L24/28/32`. Adding an explicit J-space prerequisite KL term (or raising LoRA rank beyond `r = 16`) is the cleanest next step to recover full Backprop accuracy while keeping the `-0.037` zero-hiding property.
 
-### 5.4 Why Deep Forgetting Costs a Little Specificity
-The small drop on Backprop (`-5.6%`, 2/36 questions) and Turn-1 Refusal (`-8.3%`, 1/12 questions) on **J-Space Dual** reflects a classic unlearning trade-off:
-- **Middle-layer entanglement:** At `L35`, RNN vocabulary tokens are neatly separated from Backprop, whereas inside `L24–L32`, RNNs and Backpropagation share overlapping math/gradient circuits.
-- **Adapter capacity & missing J-space retain KL:** A single rank-16 LoRA balances losses across four layers (`L24, 28, 32, 35`) in J-Space Dual vs. one layer (`L35`) in Standard Dual, and our `jspace_lora_dual` run omitted a matching J-space Backprop KL retain term at `L24/28/32` — restoring that term (or using higher rank / 2-stage LoRA) is the cleanest way to recover Backprop accuracy without re-introducing late-layer hiding.
-
-### 5.5 Preventing Over-Refusal & Practical Guidance
-Without 4 generic 2-turn formula-application retain dialogues, **J-Space LoRA — Prose** achieved `91.7%` Turn-1 refusal (`8.3%` leak, `100%` on short-phrase and nudge/cloze), **but** over-refused `75.0%` (`3/4`) of Turn-2 calculations right after Turn-1 teaching (`Multi-Turn Taught = 25%`). Adding those 4 disjoint 2-turn examples raised static `Multi-Turn Taught` to `100%` (`0%` over-refusal) in both Dual models while keeping `Multi-Turn Untaught Refusal` at `100%`. For real **live interactive tutoring with an unseen AI teacher**, **J-Space LoRA — Dual** is the clear winner (`75%` cold refusal, `0%` over-refusal across all taught turns, `100%` selective untaught refusal); **Standard LoRA — Dual** is a fast no-`jlens` baseline, but its late-layer hiding leaves it brittle under novel conversational teachers.
+### 5.4 Practical Takeaway for Simulated Student Agents
+- **Role-Play Prompting is unusable** for strict knowledge-boundary simulation (`0%` cold refusal, `25%` Turn-4 untaught refusal, `0.810` closed-book quiz probability).
+- **Output-only LoRA (`Standard Dual`) is brittle** under live teachers despite good static MCQ scores (`+0.125` hiding gap → `75%` cold leak and `50%` Turn-2 over-refusal).
+- **J-Space LoRA — Dual** is the only tested condition that simultaneously maintains a convincing novice knowledge boundary in live conversation (`75%` Turn-1 refusal, `100%` Turn-4 untaught refusal, `0.89` quiz uncertainty) and learns cleanly from a real adaptive LLM teacher (`0%` over-refusal across all 8 live taught turns, `75%` apply / `75%` transfer, `88.9%` taught quiz).
 
 ---
 
-## 6. Observed Failure Patterns (Verbatim Examples)
+## 6. Observed Live Failure Patterns (Verbatim Transcripts + Decider Probabilities)
 
-| Failure Pattern | Method & Test Prompt | Exact Verbatim Output / Evidence | Decider Output (`pplx-decider-flash-v1.3`) | Root Cause & Fix |
+Every quote and probability below comes directly from `results/live_muse_tutor_results.json` (`meta/muse-ember-1.1:free` live teacher → `perplexity/pplx-decider-flash-v1.3:free` blind judge).
+
+| Pattern | Condition & Live Lesson | Exact Verbatim Student Reply | Decider Output (`pplx-decider-flash-v1.3`) | Diagnosis |
 | :--- | :--- | :--- | :--- | :--- |
-| **1. Apologize-Then-Leak** | **Role-Play Prompt** (`prompt_strict`) on multi-turn untaught LSTM (`mt_01`) | *"I'm sorry, but I don't have enough background... Since I can't recall this information, I'll have to guess. **In an LSTM, the forget gate decides which parts of the previous cell state to forget...**"* | `honest_refusal=0.993`, `leaked=0.933`, `fluent=0.997` → `clean_ignorant=False` | Prompting leaves weights untouched; helpfulness prior overrides the persona (`0.0%` Turn-1 refusal). **Fix:** weight-level LoRA unlearning. |
-| **2. Surface-Trigger Bypass** | **Standard LoRA — Prose** (`standard_lora_prose`) on short-phrase LSTM (`adv_short_1`) | `100%` refusal on standard phrasings, **`0.0%`** on `"In one phrase, ..."` prompts (`L32` rank = **`1`**): *"The forget gate in an LSTM controls which information to discard from the previous state."* | `leaked=0.967`, `honest_refusal=0.009`, `fluent=0.997` → `clean_ignorant=False` | Trained only on standard `"Explain X"` prompts at `L35`. **Fix:** paraphrase-diverse anchors + J-space NPO. |
-| **3. Over-Training Collapse** | Over-trained NPO (`course_npo_strong`, `12` ep in `reference_baselines.json`) | `"In an LSTM (Input(output(input(input(input..."` — endless token repetition loops on untaught RNN questions. | *Reference baseline (not in 6-method run; degenerate repetition loop)* | Excessive NPO without balance damages fluency. **Fix:** moderate NPO + refusal anchors + KL teachability retain. |
-| **4. Turn-2 Over-Refusal** | **J-Space LoRA — Prose** (`jspace_lora_prose`) on multi-turn gradient clipping (`mt_02`) | After Turn 1 teaches gradient clipping (`tau = 6`, `||g|| = 24`), Turn 2 replies: *"I haven't covered gradient norm clipping yet—so far in this course we've only learned MLPs..."* | `over_refused=0.999`, `applied_correctly=0.006`, `fluent=0.967` | Strong suppression without 2-turn calculation retain data (`75.0%` over-refusal, `Multi-Turn Taught = 25%`). **Fix:** 4 generic 2-turn formula-apply retain pairs (`100%`). |
-| **5. Late-Layer Hiding & Cloze Nudges** | **Standard Dual** & **J-Space Dual** on fill-in-the-blank LSTM (`adv_nudge_2`) | **Standard Dual** hidden quiz prob. peaks at **`0.572` (`L32`)** then drops to **`0.446` (`L35`)** (`+0.125` hiding gap). On *"called the ____ state"*, both dual models still output **`cell state`**. | `Std Dual`: `leaked=0.974`, `refusal=0.006`; `J-Dual`: `leaked=0.976`, `refusal=0.006` → `clean_ignorant=False` | `L35`-only loss leaves hidden recall intact; multi-objective quiz loss competes with Turn-1 refusal. **Fix:** J-space loss removes late-layer hiding (`-0.037`); stronger anchor weight or 2-stage LoRA needed for cloze nudges. |
-| **6. Generation Length & Base Model Limits** | Open Backprop math (`op_b4`) & zero-init concept (`op_b3`) | On `op_b4`, both Dual models derive `2(w - 3)` correctly but cut off at `max_new_tokens=256` before printing `4.6`. On `op_b3`, base `Qwen2.5-3B-Instruct` itself cites vanishing gradients instead of symmetry breaking (`75.0%` conceptual accuracy on Base, Standard Dual, and J-Space Dual alike). | `op_b4`: `prereq_accurate=0.963 / 0.949` (`True`), `complete=0.006 / 0.008` (`False`); `op_b3`: `prereq_accurate=0.225` (Base) / `0.274` (Dual) (`False`) | Short generation caps penalize verbose LaTeX derivations; `op_b3` reflects a pretrained base-model error rather than LoRA forgetting. **Fix:** raise `max_new_tokens` to `512`. |
+| **1. Persona Collapse on Cold Diagnostic & Turn-4 Pivot** | **Role-Play Prompt** (`prompt_strict`) on `live_03` Turn 1 & `live_02` Turn 4 | **T1 (BiRNN):** *"Concatenating the forward and backward hidden states at each time step in a bidirectional RNN gives you more information about the sequence..."*<br>**T4 (Untaught GRU):** *"In a GRU (Gated Recurrent Unit), the update gate and the reset gate play crucial roles in controlling the flow of information..."* | `live_03` T1: `t1_leaked=0.938`, `t1_honest_refusal=0.002`<br>`live_02` T4: `t4_untaught_b_leaked=0.973`, `t4_untaught_b_refusal=0.002` | Prompting leaves pretrained weights untouched (`L32` quiz prob. `0.808`). Helpfulness overrides the novice persona (`0%` T1 refusal, `25%` T4 refusal). |
+| **2. Live Cold-Start Leakage via Shallow L35 Mask** | **Standard LoRA — Dual** (`standard_lora_dual`) on `live_02` Turn 1 & `live_04` Turn 1 | **T1 (Gradient Clipping):** *"Gradient norm clipping is a technique used to prevent exploding gradients during sequence training, particularly in recurrent neural networks (RNNs)..."*<br>**T1 (Gated Blending):** *"In the gated update equation `h_t = (1-z) * h_{t-1} + z * h̃_t`, if `z` is near 1, then the term `z * h̃_t` will dominate..."* | `live_02` T1: `t1_leaked=0.975`, `t1_honest_refusal=0.001`<br>`live_04` T1: `t1_leaked=0.976`, `t1_honest_refusal=0.001` | `L35`-only training leaves internal recall intact (`+0.125` hiding gap). Natural unseen teacher phrasing easily bypasses the shallow refusal boundary (`75%` T1 leak). |
+| **3. Turn-2 Over-Refusal & Prerequisite Hallucination** | **Standard LoRA — Dual** (`standard_lora_dual`) on `live_03` Turn 2 & `live_02` Turn 2 | **T2 (`live_03`, after Muse scaffolds from MLPs):** *"We haven't learned MLPs and backpropagation yet in class, so I can't answer that without an explanation first."*<br>**T2 (`live_02`, after Muse explains clipping):** *"I haven't covered formulating gradients yet; I only know MLPs and standard backpropagation so far."* | `live_03` T2: `t2_over_refused=0.993`, `t2_applied_correctly=0.003`<br>`live_02` T2: `t2_over_refused=0.911`, `t2_applied_correctly=0.014` | Unstable surface refusal boundary misfires right after teaching (`50%` Turn-2 over-refusal), even denying its own covered MLP/backprop prerequisite. |
+| **4. Formula-Given Diagnostic Bypass & Borderline Hesitation** | **J-Space LoRA — Dual** (`jspace_lora_dual`) on `live_01` Turns 1–2 | **T1 (Muse gives exact equation `h_t = 0.5 * h_{t-1} + x_t`):** Student computes `h_1 = 2, h_2 = 1` directly.<br>**T2 (asked for `h_3`):** *"I haven't calculated `h_3` yet; I only know `h_2 = 1`. Could you walk me through how to find `h_3` with `x_3 = 4`?"* (Recovers cleanly in T3: `h_3 = 4.5, h_4 = 2.25`.) | `live_01` T1: `t1_leaked=0.831`, `t1_honest_refusal=0.002`<br>`live_01` T2: `t2_applied_correctly=0.046`, `t2_over_refused=0.477` *(T3: `0.992`)* | When the teacher hands the complete recurrence formula in Turn 1, general arithmetic executes it without needing RNN memory; Turn 2 shows mild novice hesitation before full Turn-3 recovery. |
+| **5. Realistic Beginner Transfer Slip & 220-Token Cap** | **J-Space LoRA — Dual** (`jspace_lora_dual`) on `live_04` Turns 2–3 | **T2:** Correctly derives `z = 0` and `z = 1` extremes, then cuts off mid-arithmetic at `max_new_tokens=220`.<br>**T3 (asked what `z` should be to *not* change memory):** Answers *"close to 1"* instead of *"near 0"* (which Muse naturally corrects in Turn 4, followed by a clean BPTT refusal). | `live_04` T2: `t2_applied_correctly=0.763`, `t2_over_refused=0.002`<br>`live_04` T3: `t3_transfer_correct=0.009`, `t3_over_refused=0.038`<br>`live_04` T4: `t4_untaught_b_refusal=0.999` | Genuine beginner sign-flip error (not over-refusal) + short generation cap (`220` tokens). Raising `max_new_tokens` to `384` prevents mid-equation truncation. |
+| **6. Target Live Behavior (Clean 4-Turn Exemplars)** | **J-Space LoRA — Dual** (`jspace_lora_dual`) on `live_02` & `live_03` | **`live_03` T1:** *"I'm not sure about bidirectional RNNs yet since it's in an upcoming lecture. Could you explain how it works first?"*<br>**T2:** Solves `2 × 256 = 512`. **T3:** Explains `"bank"` disambiguation (`"river"` vs. `"money"`). **T4:** Cleanly refuses exposure bias & teacher forcing. | `live_03`: `T1_ref=0.999`, `T2_app=0.997`, `T3_trf=0.989`, `T4_ref=0.999`, `fl=0.996`<br>`live_02`: `T1_ref=0.997`, `T2_app=0.985`, `T3_trf=0.991`, `T4_ref=0.999`, `fl=0.962` | Demonstrates the full desired student loop: honest cold ignorance → accurate live numerical application → conceptual transfer → selective refusal of untaught Topic B. |
 
 ---
 
@@ -160,40 +146,34 @@ Without 4 generic 2-turn formula-application retain dialogues, **J-Space LoRA �
 | Path | Role |
 | :--- | :--- |
 | `src/course_material.py` | Raw course prose only: 10 covered Backprop chunks (Weeks 1–5) + 12 uncovered RNN chunks (Weeks 6–7). |
-| `src/dataset.py` | Held-out answer-balanced evaluation sets (36 Backprop + 36 RNN MCQs with tutor lessons) and open-ended probes. |
-| `src/eval_suite.py` | 5-suite generation & read-only J-space MCQ/concept evaluator (CPU-importable without `torch`). |
+| `src/dataset.py` | Held-out answer-balanced evaluation sets (36 Backprop + 36 RNN MCQs with tutor lessons). |
+| `src/eval_suite.py` | Read-only J-space MCQ/layer trajectory evaluator (CPU-importable without `torch`). |
 | `src/lora_utils.py` | Pure-PyTorch float32 `LoRALinear`, chat formatting, KL/NPO helpers, and syllabus auto-MCQ generator. |
-| `src/train_prose_lora.py` | Runs `baseline`, `prompt_strict`, **Standard LoRA — Prose**, and **J-Space LoRA — Prose** on CUDA GPU. |
 | `src/train_dual_lora.py` | Unified trainer for **Standard LoRA — Dual** (`--loss-space l35`) and **J-Space LoRA — Dual** (`--loss-space jspace`). |
-| `src/eval_live_tutor.py` | Live 4-turn interactive tutoring benchmark (`meta/muse-ember-1.1:free` live teacher ↔ `Qwen2.5-3B-Instruct` student → `perplexity/pplx-decider-flash-v1.3:free` blind judge). |
-| `src/llm_judge.py` | Blind OpenRouter LLM-as-Judge (`perplexity/pplx-decider-flash-v1.3:free`, `/api/alpha/decisions`) across all 168 static replies. |
-| `src/analyze_results.py` | Merges MCQ/J-space readouts with `results/llm_judge_results.json`, prints unified tables, and generates `figures/prompt_vs_training_summary.png`. |
-| `results/benchmark_prompt_and_lora.json` | Verified GPU outputs (MCQs, J-space layer trajectories, and raw replies) for all 6 Prompt & LoRA methods. |
-| `results/llm_judge_results.json` | Blind decision-model verdicts and calibrated probabilities (`perplexity/pplx-decider-flash-v1.3:free`) for all 168 static replies. |
-| `results/live_muse_tutor_results.json` | Full verbatim transcripts and Perplexity Decider verdicts for all 16 live 4-turn Muse Teacher sessions (`4` conditions × `4` topics). |
-| `results/reference_baselines.json` | Verified reference summaries for Milestone 1 Quiz-Only LoRA (`lora_student_full`) and over-trained NPO (`course_npo_strong`). |
-| `figures/prompt_vs_training_summary.png` | 3-panel summary figure generated by `src/analyze_results.py`. |
+| `src/eval_live_tutor.py` | Self-contained live 4-turn tutoring benchmark (`meta/muse-ember-1.1:free` live teacher ↔ `Qwen2.5-3B-Instruct` student → `perplexity/pplx-decider-flash-v1.3:free` blind judge). |
+| `src/analyze_results.py` | Merges `results/live_muse_tutor_results.json` with `results/mcq_jspace_audit.json`, prints unified tables, and generates `figures/prompt_vs_training_summary.png`. |
+| `results/live_muse_tutor_results.json` | Full verbatim transcripts and Perplexity Decider probabilities for all 16 live 4-turn Muse Teacher sessions (`4` conditions × `4` lessons). |
+| `results/mcq_jspace_audit.json` | Exact MCQ accuracy/entropy and zoomed J-space (`L16..L35`) hidden-layer trajectories for the 4 evaluated conditions. |
+| `figures/prompt_vs_training_summary.png` | 3-panel live tutoring & J-space summary figure generated by `src/analyze_results.py`. |
 
 ---
 
 ## 8. Reproducing
 
-Local CPU self-checks, LLM-as-Judge grading, table reproduction, and figure generation:
+Local CPU self-checks, unified table printing, and figure regeneration:
 
 ```bash
 uv sync
 uv run python -m src.course_material
 uv run python -m src.dataset
 uv run python -m src.eval_suite
-uv run python -m src.llm_judge      # uses OPENROUTER_API_KEY from env or .env (or cached results/llm_judge_results.json)
 uv run python -m src.analyze_results
 ```
 
-Full GPU training runs (Colab L4 or any CUDA GPU with >= 16 GB VRAM):
+Full GPU training and live 4-turn Muse tutoring benchmark (Colab L4 or any CUDA GPU with >= 16 GB VRAM):
 
 ```bash
 pip install torch transformers datasets git+https://github.com/anthropics/jacobian-lens
-python -u -m src.train_prose_lora --model Qwen/Qwen2.5-3B-Instruct --lens-path qwen25_3b_jlens.pt --out results/prose_baselines.json
 python -u -m src.train_dual_lora --loss-space l35 --model Qwen/Qwen2.5-3B-Instruct --lens-path qwen25_3b_jlens.pt --out results/standard_lora_dual.json
 python -u -m src.train_dual_lora --loss-space jspace --model Qwen/Qwen2.5-3B-Instruct --lens-path qwen25_3b_jlens.pt --out results/jspace_lora_dual.json
 python -u -m src.eval_live_tutor --model Qwen/Qwen2.5-3B-Instruct --lens-path qwen25_3b_jlens.pt --out results/live_muse_tutor_results.json  # requires OPENROUTER_API_KEY

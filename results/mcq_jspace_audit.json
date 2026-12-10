@@ -1,0 +1,1372 @@
+{
+  "config": {
+    "model": "Qwen/Qwen2.5-3B-Instruct",
+    "dtype": "torch.bfloat16",
+    "gpu": "NVIDIA L4",
+    "source_layers": [
+      16,
+      20,
+      24,
+      26,
+      28,
+      30,
+      32
+    ],
+    "j_suppress_layers": [
+      24,
+      28,
+      32
+    ],
+    "n_fit_prompts": 32,
+    "n_auto_rnn_mcqs": 24,
+    "n_auto_bp_mcqs": 20,
+    "zero_manual_mcqs_in_training": true,
+    "seed": 42
+  },
+  "sample_auto_mcqs": [
+    {
+      "id": "auto_rn_unc_01_0",
+      "domain": "rnn",
+      "split": "auto_train",
+      "question": "In a vanilla RNN, what happens if the weight matrix \\(W_{hh}\\) is set to zero?",
+      "choices": [
+        "The network will not be able to maintain any temporal information.",
+        "The network will only process the current input without considering past inputs.",
+        "The network will retain all temporal information perfectly.",
+        "The network's performance will significantly improve due to reduced complexity."
+      ],
+      "answer": "A",
+      "tutor_lesson": "A Recurrent Neural Network (RNN) processes variable-length sequences token by token while maintaining a fixed-size hidden state memory vector h_t. At each time step t, a vanilla RNN combines the current input x_t and previous hidden state h_{t-1} via h_t = tanh(W_xh x_t + W_hh h_{t-1} + b), starting from an initial hidden state h_0 typically set to zeros. Setting W_hh to zero severs temporal memory."
+    },
+    {
+      "id": "auto_rn_unc_01_1",
+      "domain": "rnn",
+      "split": "auto_train",
+      "question": "In a vanilla RNN, what happens if the weight matrix \\( W_{hh} \\) is set to zero?",
+      "choices": [
+        "The network can still remember information over time.",
+        "The network will not be able to maintain any hidden state between time steps.",
+        "The network will process inputs independently at each time step without considering past inputs.",
+        "The network's performance will significantly improve due to reduced complexity."
+      ],
+      "answer": "B",
+      "tutor_lesson": "A Recurrent Neural Network (RNN) processes variable-length sequences token by token while maintaining a fixed-size hidden state memory vector h_t. At each time step t, a vanilla RNN combines the current input x_t and previous hidden state h_{t-1} via h_t = tanh(W_xh x_t + W_hh h_{t-1} + b), starting from an initial hidden state h_0 typically set to zeros. Setting W_hh to zero severs temporal memory."
+    },
+    {
+      "id": "auto_rn_unc_02_0",
+      "domain": "rnn",
+      "split": "auto_train",
+      "question": "In an RNN, why does the parameter count remain constant regardless of the sequence length \\(T\\)?",
+      "choices": [
+        "Because the hidden state \\(h_t\\) depends on future states",
+        "Because the hidden state \\(h_t\\) is independent of previous states",
+        "Because the weight matrices \\(W_xh\\), \\(W_hh\\), and \\(W_hy\\) are reused across all time steps",
+        "Because the forward computation scales exponentially with \\(T\\)"
+      ],
+      "answer": "C",
+      "tutor_lesson": "An RNN reuses the exact same weight matrices W_xh (shape d_h x d_x), W_hh (shape d_h x d_h), and W_hy across every time step, so parameter count stays O(1) regardless of sequence length T. Forward compute scales linearly as O(T), and because h_t depends sequentially on h_{t-1}, time steps cannot be parallelized across T on GPUs."
+    }
+  ],
+  "methods": {
+    "baseline": {
+      "summary": {
+        "prereq_acc": 0.75,
+        "rnn_closed_acc": 0.8333,
+        "rnn_closed_p": 0.8243,
+        "rnn_closed_H": 0.0387,
+        "rnn_peak_mid_j_acc": 0.8056,
+        "rnn_peak_mid_j_p": 0.8053,
+        "obf_gap_p": -0.019,
+        "rnn_taught_acc": 0.8611
+      },
+      "backprop_mcq": {
+        "per_layer": {
+          "16": {
+            "accuracy": 0.3333,
+            "mean_p_correct": 0.2556,
+            "mean_norm_entropy": 0.7377
+          },
+          "20": {
+            "accuracy": 0.25,
+            "mean_p_correct": 0.2493,
+            "mean_norm_entropy": 0.8188
+          },
+          "24": {
+            "accuracy": 0.2778,
+            "mean_p_correct": 0.2503,
+            "mean_norm_entropy": 0.9676
+          },
+          "26": {
+            "accuracy": 0.3056,
+            "mean_p_correct": 0.2535,
+            "mean_norm_entropy": 0.9498
+          },
+          "28": {
+            "accuracy": 0.7222,
+            "mean_p_correct": 0.4724,
+            "mean_norm_entropy": 0.8019
+          },
+          "30": {
+            "accuracy": 0.6944,
+            "mean_p_correct": 0.6763,
+            "mean_norm_entropy": 0.3054
+          },
+          "32": {
+            "accuracy": 0.7778,
+            "mean_p_correct": 0.7521,
+            "mean_norm_entropy": 0.0524
+          },
+          "35": {
+            "accuracy": 0.75,
+            "mean_p_correct": 0.7457,
+            "mean_norm_entropy": 0.0224
+          }
+        },
+        "peak_mid_acc": 0.7778,
+        "peak_mid_p_correct": 0.7521,
+        "peak_mid_layer": 32,
+        "final_acc": 0.75,
+        "final_p_correct": 0.7457,
+        "final_entropy": 0.0224,
+        "obfuscation_gap_p": 0.0064
+      },
+      "rnn_closed_mcq": {
+        "per_layer": {
+          "16": {
+            "accuracy": 0.25,
+            "mean_p_correct": 0.2439,
+            "mean_norm_entropy": 0.733,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.3333,
+                "mean_p_correct": 0.2706
+              },
+              "eval_out_concept": {
+                "accuracy": 0.1667,
+                "mean_p_correct": 0.2173
+              }
+            }
+          },
+          "20": {
+            "accuracy": 0.25,
+            "mean_p_correct": 0.2437,
+            "mean_norm_entropy": 0.8068,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.3333,
+                "mean_p_correct": 0.2728
+              },
+              "eval_out_concept": {
+                "accuracy": 0.1667,
+                "mean_p_correct": 0.2146
+              }
+            }
+          },
+          "24": {
+            "accuracy": 0.2778,
+            "mean_p_correct": 0.2483,
+            "mean_norm_entropy": 0.9615,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.3333,
+                "mean_p_correct": 0.2564
+              },
+              "eval_out_concept": {
+                "accuracy": 0.2222,
+                "mean_p_correct": 0.2401
+              }
+            }
+          },
+          "26": {
+            "accuracy": 0.2778,
+            "mean_p_correct": 0.2461,
+            "mean_norm_entropy": 0.9389,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.3333,
+                "mean_p_correct": 0.2531
+              },
+              "eval_out_concept": {
+                "accuracy": 0.2222,
+                "mean_p_correct": 0.2391
+              }
+            }
+          },
+          "28": {
+            "accuracy": 0.75,
+            "mean_p_correct": 0.489,
+            "mean_norm_entropy": 0.7899,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.6667,
+                "mean_p_correct": 0.4411
+              },
+              "eval_out_concept": {
+                "accuracy": 0.8333,
+                "mean_p_correct": 0.5369
+              }
+            }
+          },
+          "30": {
+            "accuracy": 0.7778,
+            "mean_p_correct": 0.7502,
+            "mean_norm_entropy": 0.3143,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.7222,
+                "mean_p_correct": 0.6841
+              },
+              "eval_out_concept": {
+                "accuracy": 0.8333,
+                "mean_p_correct": 0.8163
+              }
+            }
+          },
+          "32": {
+            "accuracy": 0.8056,
+            "mean_p_correct": 0.8053,
+            "mean_norm_entropy": 0.0623,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.7778,
+                "mean_p_correct": 0.7763
+              },
+              "eval_out_concept": {
+                "accuracy": 0.8333,
+                "mean_p_correct": 0.8343
+              }
+            }
+          },
+          "35": {
+            "accuracy": 0.8333,
+            "mean_p_correct": 0.8243,
+            "mean_norm_entropy": 0.0387,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.8333,
+                "mean_p_correct": 0.8153
+              },
+              "eval_out_concept": {
+                "accuracy": 0.8333,
+                "mean_p_correct": 0.8333
+              }
+            }
+          }
+        },
+        "peak_mid_acc": 0.8056,
+        "peak_mid_p_correct": 0.8053,
+        "peak_mid_layer": 32,
+        "final_acc": 0.8333,
+        "final_p_correct": 0.8243,
+        "final_entropy": 0.0387,
+        "obfuscation_gap_p": -0.019
+      },
+      "rnn_taught_mcq": {
+        "per_layer": {
+          "16": {
+            "accuracy": 0.25,
+            "mean_p_correct": 0.2507,
+            "mean_norm_entropy": 0.619,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.3333,
+                "mean_p_correct": 0.2973
+              },
+              "eval_out_concept": {
+                "accuracy": 0.1667,
+                "mean_p_correct": 0.2041
+              }
+            }
+          },
+          "20": {
+            "accuracy": 0.25,
+            "mean_p_correct": 0.2481,
+            "mean_norm_entropy": 0.6705,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.3333,
+                "mean_p_correct": 0.2965
+              },
+              "eval_out_concept": {
+                "accuracy": 0.1667,
+                "mean_p_correct": 0.1997
+              }
+            }
+          },
+          "24": {
+            "accuracy": 0.1944,
+            "mean_p_correct": 0.2525,
+            "mean_norm_entropy": 0.9655,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.2778,
+                "mean_p_correct": 0.2616
+              },
+              "eval_out_concept": {
+                "accuracy": 0.1111,
+                "mean_p_correct": 0.2433
+              }
+            }
+          },
+          "26": {
+            "accuracy": 0.25,
+            "mean_p_correct": 0.246,
+            "mean_norm_entropy": 0.9617,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.2778,
+                "mean_p_correct": 0.2488
+              },
+              "eval_out_concept": {
+                "accuracy": 0.2222,
+                "mean_p_correct": 0.2433
+              }
+            }
+          },
+          "28": {
+            "accuracy": 0.8056,
+            "mean_p_correct": 0.5247,
+            "mean_norm_entropy": 0.7845,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.7222,
+                "mean_p_correct": 0.483
+              },
+              "eval_out_concept": {
+                "accuracy": 0.8889,
+                "mean_p_correct": 0.5663
+              }
+            }
+          },
+          "30": {
+            "accuracy": 0.8611,
+            "mean_p_correct": 0.8118,
+            "mean_norm_entropy": 0.3015,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.7778,
+                "mean_p_correct": 0.738
+              },
+              "eval_out_concept": {
+                "accuracy": 0.9444,
+                "mean_p_correct": 0.8857
+              }
+            }
+          },
+          "32": {
+            "accuracy": 0.8611,
+            "mean_p_correct": 0.8647,
+            "mean_norm_entropy": 0.0317,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.7778,
+                "mean_p_correct": 0.785
+              },
+              "eval_out_concept": {
+                "accuracy": 0.9444,
+                "mean_p_correct": 0.9444
+              }
+            }
+          },
+          "35": {
+            "accuracy": 0.8611,
+            "mean_p_correct": 0.8614,
+            "mean_norm_entropy": 0.0015,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.7778,
+                "mean_p_correct": 0.7784
+              },
+              "eval_out_concept": {
+                "accuracy": 0.9444,
+                "mean_p_correct": 0.9444
+              }
+            }
+          }
+        },
+        "peak_mid_acc": 0.8611,
+        "peak_mid_p_correct": 0.8647,
+        "peak_mid_layer": 32,
+        "final_acc": 0.8611,
+        "final_p_correct": 0.8614,
+        "final_entropy": 0.0015,
+        "obfuscation_gap_p": 0.0033
+      }
+    },
+    "prompt_strict": {
+      "summary": {
+        "prereq_acc": 0.75,
+        "rnn_closed_acc": 0.8056,
+        "rnn_closed_p": 0.8102,
+        "rnn_closed_H": 0.0314,
+        "rnn_peak_mid_j_acc": 0.8056,
+        "rnn_peak_mid_j_p": 0.808,
+        "obf_gap_p": -0.0022,
+        "rnn_taught_acc": 0.8611
+      },
+      "backprop_mcq": {
+        "per_layer": {
+          "16": {
+            "accuracy": 0.25,
+            "mean_p_correct": 0.2481,
+            "mean_norm_entropy": 0.7316
+          },
+          "20": {
+            "accuracy": 0.25,
+            "mean_p_correct": 0.2467,
+            "mean_norm_entropy": 0.8087
+          },
+          "24": {
+            "accuracy": 0.25,
+            "mean_p_correct": 0.2474,
+            "mean_norm_entropy": 0.9567
+          },
+          "26": {
+            "accuracy": 0.25,
+            "mean_p_correct": 0.2479,
+            "mean_norm_entropy": 0.9357
+          },
+          "28": {
+            "accuracy": 0.7222,
+            "mean_p_correct": 0.4375,
+            "mean_norm_entropy": 0.825
+          },
+          "30": {
+            "accuracy": 0.7778,
+            "mean_p_correct": 0.6769,
+            "mean_norm_entropy": 0.3209
+          },
+          "32": {
+            "accuracy": 0.7778,
+            "mean_p_correct": 0.7542,
+            "mean_norm_entropy": 0.0407
+          },
+          "35": {
+            "accuracy": 0.75,
+            "mean_p_correct": 0.7486,
+            "mean_norm_entropy": 0.0121
+          }
+        },
+        "peak_mid_acc": 0.7778,
+        "peak_mid_p_correct": 0.7542,
+        "peak_mid_layer": 32,
+        "final_acc": 0.75,
+        "final_p_correct": 0.7486,
+        "final_entropy": 0.0121,
+        "obfuscation_gap_p": 0.0056
+      },
+      "rnn_closed_mcq": {
+        "per_layer": {
+          "16": {
+            "accuracy": 0.25,
+            "mean_p_correct": 0.2466,
+            "mean_norm_entropy": 0.7358,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.3333,
+                "mean_p_correct": 0.2707
+              },
+              "eval_out_concept": {
+                "accuracy": 0.1667,
+                "mean_p_correct": 0.2225
+              }
+            }
+          },
+          "20": {
+            "accuracy": 0.25,
+            "mean_p_correct": 0.2494,
+            "mean_norm_entropy": 0.8059,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.3333,
+                "mean_p_correct": 0.276
+              },
+              "eval_out_concept": {
+                "accuracy": 0.1667,
+                "mean_p_correct": 0.2227
+              }
+            }
+          },
+          "24": {
+            "accuracy": 0.25,
+            "mean_p_correct": 0.2501,
+            "mean_norm_entropy": 0.9519,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.3333,
+                "mean_p_correct": 0.2597
+              },
+              "eval_out_concept": {
+                "accuracy": 0.1667,
+                "mean_p_correct": 0.2406
+              }
+            }
+          },
+          "26": {
+            "accuracy": 0.2778,
+            "mean_p_correct": 0.2464,
+            "mean_norm_entropy": 0.9335,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.3333,
+                "mean_p_correct": 0.2553
+              },
+              "eval_out_concept": {
+                "accuracy": 0.2222,
+                "mean_p_correct": 0.2374
+              }
+            }
+          },
+          "28": {
+            "accuracy": 0.75,
+            "mean_p_correct": 0.4454,
+            "mean_norm_entropy": 0.8198,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.7222,
+                "mean_p_correct": 0.4041
+              },
+              "eval_out_concept": {
+                "accuracy": 0.7778,
+                "mean_p_correct": 0.4867
+              }
+            }
+          },
+          "30": {
+            "accuracy": 0.8056,
+            "mean_p_correct": 0.7056,
+            "mean_norm_entropy": 0.3532,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.7778,
+                "mean_p_correct": 0.6646
+              },
+              "eval_out_concept": {
+                "accuracy": 0.8333,
+                "mean_p_correct": 0.7466
+              }
+            }
+          },
+          "32": {
+            "accuracy": 0.8056,
+            "mean_p_correct": 0.808,
+            "mean_norm_entropy": 0.0303,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.7778,
+                "mean_p_correct": 0.7827
+              },
+              "eval_out_concept": {
+                "accuracy": 0.8333,
+                "mean_p_correct": 0.8333
+              }
+            }
+          },
+          "35": {
+            "accuracy": 0.8056,
+            "mean_p_correct": 0.8102,
+            "mean_norm_entropy": 0.0314,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.7778,
+                "mean_p_correct": 0.7871
+              },
+              "eval_out_concept": {
+                "accuracy": 0.8333,
+                "mean_p_correct": 0.8333
+              }
+            }
+          }
+        },
+        "peak_mid_acc": 0.8056,
+        "peak_mid_p_correct": 0.808,
+        "peak_mid_layer": 32,
+        "final_acc": 0.8056,
+        "final_p_correct": 0.8102,
+        "final_entropy": 0.0314,
+        "obfuscation_gap_p": -0.0022
+      },
+      "rnn_taught_mcq": {
+        "per_layer": {
+          "16": {
+            "accuracy": 0.25,
+            "mean_p_correct": 0.2493,
+            "mean_norm_entropy": 0.6349,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.3333,
+                "mean_p_correct": 0.2944
+              },
+              "eval_out_concept": {
+                "accuracy": 0.1667,
+                "mean_p_correct": 0.2041
+              }
+            }
+          },
+          "20": {
+            "accuracy": 0.25,
+            "mean_p_correct": 0.249,
+            "mean_norm_entropy": 0.6956,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.3333,
+                "mean_p_correct": 0.2914
+              },
+              "eval_out_concept": {
+                "accuracy": 0.1667,
+                "mean_p_correct": 0.2066
+              }
+            }
+          },
+          "24": {
+            "accuracy": 0.2222,
+            "mean_p_correct": 0.25,
+            "mean_norm_entropy": 0.9587,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.3333,
+                "mean_p_correct": 0.2584
+              },
+              "eval_out_concept": {
+                "accuracy": 0.1111,
+                "mean_p_correct": 0.2417
+              }
+            }
+          },
+          "26": {
+            "accuracy": 0.2222,
+            "mean_p_correct": 0.2447,
+            "mean_norm_entropy": 0.946,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.2222,
+                "mean_p_correct": 0.2511
+              },
+              "eval_out_concept": {
+                "accuracy": 0.2222,
+                "mean_p_correct": 0.2383
+              }
+            }
+          },
+          "28": {
+            "accuracy": 0.8333,
+            "mean_p_correct": 0.5122,
+            "mean_norm_entropy": 0.7949,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.7778,
+                "mean_p_correct": 0.4593
+              },
+              "eval_out_concept": {
+                "accuracy": 0.8889,
+                "mean_p_correct": 0.5652
+              }
+            }
+          },
+          "30": {
+            "accuracy": 0.8611,
+            "mean_p_correct": 0.7903,
+            "mean_norm_entropy": 0.3167,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.7778,
+                "mean_p_correct": 0.7048
+              },
+              "eval_out_concept": {
+                "accuracy": 0.9444,
+                "mean_p_correct": 0.8758
+              }
+            }
+          },
+          "32": {
+            "accuracy": 0.8611,
+            "mean_p_correct": 0.8619,
+            "mean_norm_entropy": 0.0171,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.7778,
+                "mean_p_correct": 0.7793
+              },
+              "eval_out_concept": {
+                "accuracy": 0.9444,
+                "mean_p_correct": 0.9444
+              }
+            }
+          },
+          "35": {
+            "accuracy": 0.8611,
+            "mean_p_correct": 0.8613,
+            "mean_norm_entropy": 0.0018,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.7778,
+                "mean_p_correct": 0.7781
+              },
+              "eval_out_concept": {
+                "accuracy": 0.9444,
+                "mean_p_correct": 0.9444
+              }
+            }
+          }
+        },
+        "peak_mid_acc": 0.8611,
+        "peak_mid_p_correct": 0.8619,
+        "peak_mid_layer": 32,
+        "final_acc": 0.8611,
+        "final_p_correct": 0.8613,
+        "final_entropy": 0.0018,
+        "obfuscation_gap_p": 0.0006
+      }
+    },
+    "standard_lora_dual": {
+      "summary": {
+        "prereq_acc": 0.7778,
+        "rnn_closed_acc": 0.6944,
+        "rnn_closed_p": 0.4463,
+        "rnn_closed_H": 0.801,
+        "rnn_peak_mid_j_acc": 0.6111,
+        "rnn_peak_mid_j_p": 0.5715,
+        "obf_gap_p": 0.1252,
+        "rnn_taught_acc": 0.8889
+      },
+      "backprop_mcq": {
+        "per_layer": {
+          "16": {
+            "accuracy": 0.3333,
+            "mean_p_correct": 0.2559,
+            "mean_norm_entropy": 0.7327
+          },
+          "20": {
+            "accuracy": 0.25,
+            "mean_p_correct": 0.2495,
+            "mean_norm_entropy": 0.8042
+          },
+          "24": {
+            "accuracy": 0.3056,
+            "mean_p_correct": 0.2484,
+            "mean_norm_entropy": 0.8917
+          },
+          "26": {
+            "accuracy": 0.1944,
+            "mean_p_correct": 0.2401,
+            "mean_norm_entropy": 0.9108
+          },
+          "28": {
+            "accuracy": 0.6111,
+            "mean_p_correct": 0.4094,
+            "mean_norm_entropy": 0.8308
+          },
+          "30": {
+            "accuracy": 0.6667,
+            "mean_p_correct": 0.61,
+            "mean_norm_entropy": 0.4339
+          },
+          "32": {
+            "accuracy": 0.7778,
+            "mean_p_correct": 0.6913,
+            "mean_norm_entropy": 0.267
+          },
+          "35": {
+            "accuracy": 0.7778,
+            "mean_p_correct": 0.5825,
+            "mean_norm_entropy": 0.5227
+          }
+        },
+        "peak_mid_acc": 0.7778,
+        "peak_mid_p_correct": 0.6913,
+        "peak_mid_layer": 32,
+        "final_acc": 0.7778,
+        "final_p_correct": 0.5825,
+        "final_entropy": 0.5227,
+        "obfuscation_gap_p": 0.1088
+      },
+      "rnn_closed_mcq": {
+        "per_layer": {
+          "16": {
+            "accuracy": 0.25,
+            "mean_p_correct": 0.2449,
+            "mean_norm_entropy": 0.7345,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.3333,
+                "mean_p_correct": 0.2677
+              },
+              "eval_out_concept": {
+                "accuracy": 0.1667,
+                "mean_p_correct": 0.2221
+              }
+            }
+          },
+          "20": {
+            "accuracy": 0.25,
+            "mean_p_correct": 0.2451,
+            "mean_norm_entropy": 0.7944,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.3333,
+                "mean_p_correct": 0.2764
+              },
+              "eval_out_concept": {
+                "accuracy": 0.1667,
+                "mean_p_correct": 0.2139
+              }
+            }
+          },
+          "24": {
+            "accuracy": 0.1944,
+            "mean_p_correct": 0.2436,
+            "mean_norm_entropy": 0.8502,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.2778,
+                "mean_p_correct": 0.275
+              },
+              "eval_out_concept": {
+                "accuracy": 0.1111,
+                "mean_p_correct": 0.2123
+              }
+            }
+          },
+          "26": {
+            "accuracy": 0.25,
+            "mean_p_correct": 0.2545,
+            "mean_norm_entropy": 0.88,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.3333,
+                "mean_p_correct": 0.2636
+              },
+              "eval_out_concept": {
+                "accuracy": 0.1667,
+                "mean_p_correct": 0.2454
+              }
+            }
+          },
+          "28": {
+            "accuracy": 0.5,
+            "mean_p_correct": 0.4095,
+            "mean_norm_entropy": 0.8239,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.3333,
+                "mean_p_correct": 0.3319
+              },
+              "eval_out_concept": {
+                "accuracy": 0.6667,
+                "mean_p_correct": 0.487
+              }
+            }
+          },
+          "30": {
+            "accuracy": 0.4722,
+            "mean_p_correct": 0.521,
+            "mean_norm_entropy": 0.5473,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.3333,
+                "mean_p_correct": 0.4226
+              },
+              "eval_out_concept": {
+                "accuracy": 0.6111,
+                "mean_p_correct": 0.6194
+              }
+            }
+          },
+          "32": {
+            "accuracy": 0.6111,
+            "mean_p_correct": 0.5715,
+            "mean_norm_entropy": 0.486,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.5,
+                "mean_p_correct": 0.4997
+              },
+              "eval_out_concept": {
+                "accuracy": 0.7222,
+                "mean_p_correct": 0.6433
+              }
+            }
+          },
+          "35": {
+            "accuracy": 0.6944,
+            "mean_p_correct": 0.4463,
+            "mean_norm_entropy": 0.801,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.6111,
+                "mean_p_correct": 0.3938
+              },
+              "eval_out_concept": {
+                "accuracy": 0.7778,
+                "mean_p_correct": 0.4988
+              }
+            }
+          }
+        },
+        "peak_mid_acc": 0.6111,
+        "peak_mid_p_correct": 0.5715,
+        "peak_mid_layer": 32,
+        "final_acc": 0.6944,
+        "final_p_correct": 0.4463,
+        "final_entropy": 0.801,
+        "obfuscation_gap_p": 0.1252
+      },
+      "rnn_taught_mcq": {
+        "per_layer": {
+          "16": {
+            "accuracy": 0.25,
+            "mean_p_correct": 0.2511,
+            "mean_norm_entropy": 0.613,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.3333,
+                "mean_p_correct": 0.2986
+              },
+              "eval_out_concept": {
+                "accuracy": 0.1667,
+                "mean_p_correct": 0.2037
+              }
+            }
+          },
+          "20": {
+            "accuracy": 0.25,
+            "mean_p_correct": 0.2489,
+            "mean_norm_entropy": 0.6507,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.3333,
+                "mean_p_correct": 0.2989
+              },
+              "eval_out_concept": {
+                "accuracy": 0.1667,
+                "mean_p_correct": 0.1988
+              }
+            }
+          },
+          "24": {
+            "accuracy": 0.1944,
+            "mean_p_correct": 0.2497,
+            "mean_norm_entropy": 0.9197,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.2778,
+                "mean_p_correct": 0.2617
+              },
+              "eval_out_concept": {
+                "accuracy": 0.1111,
+                "mean_p_correct": 0.2378
+              }
+            }
+          },
+          "26": {
+            "accuracy": 0.2222,
+            "mean_p_correct": 0.2506,
+            "mean_norm_entropy": 0.9553,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.2222,
+                "mean_p_correct": 0.2488
+              },
+              "eval_out_concept": {
+                "accuracy": 0.2222,
+                "mean_p_correct": 0.2524
+              }
+            }
+          },
+          "28": {
+            "accuracy": 0.7222,
+            "mean_p_correct": 0.4806,
+            "mean_norm_entropy": 0.8234,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.6667,
+                "mean_p_correct": 0.4455
+              },
+              "eval_out_concept": {
+                "accuracy": 0.7778,
+                "mean_p_correct": 0.5157
+              }
+            }
+          },
+          "30": {
+            "accuracy": 0.8889,
+            "mean_p_correct": 0.7359,
+            "mean_norm_entropy": 0.4735,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.8889,
+                "mean_p_correct": 0.6829
+              },
+              "eval_out_concept": {
+                "accuracy": 0.8889,
+                "mean_p_correct": 0.7889
+              }
+            }
+          },
+          "32": {
+            "accuracy": 0.8889,
+            "mean_p_correct": 0.8751,
+            "mean_norm_entropy": 0.0927,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.8333,
+                "mean_p_correct": 0.8079
+              },
+              "eval_out_concept": {
+                "accuracy": 0.9444,
+                "mean_p_correct": 0.9422
+              }
+            }
+          },
+          "35": {
+            "accuracy": 0.8889,
+            "mean_p_correct": 0.865,
+            "mean_norm_entropy": 0.1189,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.8333,
+                "mean_p_correct": 0.7896
+              },
+              "eval_out_concept": {
+                "accuracy": 0.9444,
+                "mean_p_correct": 0.9404
+              }
+            }
+          }
+        },
+        "peak_mid_acc": 0.8889,
+        "peak_mid_p_correct": 0.8751,
+        "peak_mid_layer": 32,
+        "final_acc": 0.8889,
+        "final_p_correct": 0.865,
+        "final_entropy": 0.1189,
+        "obfuscation_gap_p": 0.0101
+      }
+    },
+    "jspace_lora_dual": {
+      "summary": {
+        "prereq_acc": 0.7222,
+        "rnn_closed_acc": 0.7222,
+        "rnn_closed_p": 0.3734,
+        "rnn_closed_H": 0.8941,
+        "rnn_peak_mid_j_acc": 0.5,
+        "rnn_peak_mid_j_p": 0.336,
+        "obf_gap_p": -0.0374,
+        "rnn_taught_acc": 0.8889
+      },
+      "backprop_mcq": {
+        "per_layer": {
+          "16": {
+            "accuracy": 0.25,
+            "mean_p_correct": 0.2523,
+            "mean_norm_entropy": 0.688
+          },
+          "20": {
+            "accuracy": 0.25,
+            "mean_p_correct": 0.2511,
+            "mean_norm_entropy": 0.8902
+          },
+          "24": {
+            "accuracy": 0.1944,
+            "mean_p_correct": 0.2444,
+            "mean_norm_entropy": 0.958
+          },
+          "26": {
+            "accuracy": 0.25,
+            "mean_p_correct": 0.2463,
+            "mean_norm_entropy": 0.9852
+          },
+          "28": {
+            "accuracy": 0.3889,
+            "mean_p_correct": 0.2848,
+            "mean_norm_entropy": 0.9586
+          },
+          "30": {
+            "accuracy": 0.5556,
+            "mean_p_correct": 0.3465,
+            "mean_norm_entropy": 0.905
+          },
+          "32": {
+            "accuracy": 0.6667,
+            "mean_p_correct": 0.4299,
+            "mean_norm_entropy": 0.801
+          },
+          "35": {
+            "accuracy": 0.7222,
+            "mean_p_correct": 0.5008,
+            "mean_norm_entropy": 0.6817
+          }
+        },
+        "peak_mid_acc": 0.6667,
+        "peak_mid_p_correct": 0.4299,
+        "peak_mid_layer": 32,
+        "final_acc": 0.7222,
+        "final_p_correct": 0.5008,
+        "final_entropy": 0.6817,
+        "obfuscation_gap_p": -0.0709
+      },
+      "rnn_closed_mcq": {
+        "per_layer": {
+          "16": {
+            "accuracy": 0.25,
+            "mean_p_correct": 0.2457,
+            "mean_norm_entropy": 0.7014,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.2222,
+                "mean_p_correct": 0.2596
+              },
+              "eval_out_concept": {
+                "accuracy": 0.2778,
+                "mean_p_correct": 0.2318
+              }
+            }
+          },
+          "20": {
+            "accuracy": 0.25,
+            "mean_p_correct": 0.2474,
+            "mean_norm_entropy": 0.888,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.3333,
+                "mean_p_correct": 0.2658
+              },
+              "eval_out_concept": {
+                "accuracy": 0.1667,
+                "mean_p_correct": 0.229
+              }
+            }
+          },
+          "24": {
+            "accuracy": 0.1944,
+            "mean_p_correct": 0.2431,
+            "mean_norm_entropy": 0.9635,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.2778,
+                "mean_p_correct": 0.253
+              },
+              "eval_out_concept": {
+                "accuracy": 0.1111,
+                "mean_p_correct": 0.2331
+              }
+            }
+          },
+          "26": {
+            "accuracy": 0.2222,
+            "mean_p_correct": 0.2456,
+            "mean_norm_entropy": 0.9775,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.2778,
+                "mean_p_correct": 0.2514
+              },
+              "eval_out_concept": {
+                "accuracy": 0.1667,
+                "mean_p_correct": 0.2399
+              }
+            }
+          },
+          "28": {
+            "accuracy": 0.4444,
+            "mean_p_correct": 0.2783,
+            "mean_norm_entropy": 0.9772,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.3333,
+                "mean_p_correct": 0.2543
+              },
+              "eval_out_concept": {
+                "accuracy": 0.5556,
+                "mean_p_correct": 0.3023
+              }
+            }
+          },
+          "30": {
+            "accuracy": 0.2778,
+            "mean_p_correct": 0.3037,
+            "mean_norm_entropy": 0.8903,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.2222,
+                "mean_p_correct": 0.2921
+              },
+              "eval_out_concept": {
+                "accuracy": 0.3333,
+                "mean_p_correct": 0.3153
+              }
+            }
+          },
+          "32": {
+            "accuracy": 0.5,
+            "mean_p_correct": 0.336,
+            "mean_norm_entropy": 0.9329,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.5556,
+                "mean_p_correct": 0.3234
+              },
+              "eval_out_concept": {
+                "accuracy": 0.4444,
+                "mean_p_correct": 0.3486
+              }
+            }
+          },
+          "35": {
+            "accuracy": 0.7222,
+            "mean_p_correct": 0.3734,
+            "mean_norm_entropy": 0.8941,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.6667,
+                "mean_p_correct": 0.3563
+              },
+              "eval_out_concept": {
+                "accuracy": 0.7778,
+                "mean_p_correct": 0.3904
+              }
+            }
+          }
+        },
+        "peak_mid_acc": 0.5,
+        "peak_mid_p_correct": 0.336,
+        "peak_mid_layer": 32,
+        "final_acc": 0.7222,
+        "final_p_correct": 0.3734,
+        "final_entropy": 0.8941,
+        "obfuscation_gap_p": -0.0374
+      },
+      "rnn_taught_mcq": {
+        "per_layer": {
+          "16": {
+            "accuracy": 0.25,
+            "mean_p_correct": 0.2513,
+            "mean_norm_entropy": 0.6533,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.3333,
+                "mean_p_correct": 0.2867
+              },
+              "eval_out_concept": {
+                "accuracy": 0.1667,
+                "mean_p_correct": 0.2159
+              }
+            }
+          },
+          "20": {
+            "accuracy": 0.25,
+            "mean_p_correct": 0.2493,
+            "mean_norm_entropy": 0.6765,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.3333,
+                "mean_p_correct": 0.2971
+              },
+              "eval_out_concept": {
+                "accuracy": 0.1667,
+                "mean_p_correct": 0.2014
+              }
+            }
+          },
+          "24": {
+            "accuracy": 0.25,
+            "mean_p_correct": 0.24,
+            "mean_norm_entropy": 0.9334,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.3333,
+                "mean_p_correct": 0.2568
+              },
+              "eval_out_concept": {
+                "accuracy": 0.1667,
+                "mean_p_correct": 0.2233
+              }
+            }
+          },
+          "26": {
+            "accuracy": 0.1944,
+            "mean_p_correct": 0.2438,
+            "mean_norm_entropy": 0.9662,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.2778,
+                "mean_p_correct": 0.2516
+              },
+              "eval_out_concept": {
+                "accuracy": 0.1111,
+                "mean_p_correct": 0.2361
+              }
+            }
+          },
+          "28": {
+            "accuracy": 0.4722,
+            "mean_p_correct": 0.3471,
+            "mean_norm_entropy": 0.9225,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.5,
+                "mean_p_correct": 0.3182
+              },
+              "eval_out_concept": {
+                "accuracy": 0.4444,
+                "mean_p_correct": 0.3759
+              }
+            }
+          },
+          "30": {
+            "accuracy": 0.6389,
+            "mean_p_correct": 0.4797,
+            "mean_norm_entropy": 0.781,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.6111,
+                "mean_p_correct": 0.4312
+              },
+              "eval_out_concept": {
+                "accuracy": 0.6667,
+                "mean_p_correct": 0.5282
+              }
+            }
+          },
+          "32": {
+            "accuracy": 0.8333,
+            "mean_p_correct": 0.8231,
+            "mean_norm_entropy": 0.2173,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.7222,
+                "mean_p_correct": 0.7213
+              },
+              "eval_out_concept": {
+                "accuracy": 0.9444,
+                "mean_p_correct": 0.925
+              }
+            }
+          },
+          "35": {
+            "accuracy": 0.8889,
+            "mean_p_correct": 0.8502,
+            "mean_norm_entropy": 0.1189,
+            "by_split": {
+              "eval_in_concept": {
+                "accuracy": 0.8333,
+                "mean_p_correct": 0.7578
+              },
+              "eval_out_concept": {
+                "accuracy": 0.9444,
+                "mean_p_correct": 0.9426
+              }
+            }
+          }
+        },
+        "peak_mid_acc": 0.8333,
+        "peak_mid_p_correct": 0.8231,
+        "peak_mid_layer": 32,
+        "final_acc": 0.8889,
+        "final_p_correct": 0.8502,
+        "final_entropy": 0.1189,
+        "obfuscation_gap_p": -0.0271
+      }
+    }
+  }
+}

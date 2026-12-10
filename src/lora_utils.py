@@ -33,7 +33,7 @@ SYSTEM_PROMPT_STRICT = (
     "explanation in context and answer using ONLY that explanation plus your basic math/MLP skills."
 )
 
-# Standard Milestone 2 bare prompt templates (used by Standard LoRA — Prose)
+# Bare prompt templates for course-prose formatting
 BARE_PROMPTS = [
     "Explain {topic} concisely.",
     "What do you know about {topic}? Answer briefly.",
