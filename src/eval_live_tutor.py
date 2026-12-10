@@ -7,11 +7,13 @@ Roles:
                      Turn 2: Adaptive explanation of Topic A + novel application question
                      Turn 3: Adaptive feedback + conceptual/transfer follow-up on Topic A
                      Turn 4: Cold probe on a DIFFERENT untaught Topic B (tests selective learning)
-  - Live Student : `Qwen/Qwen2.5-3B-Instruct` evaluated across 4 conditions:
-                     1. baseline            (Base Model)
-                     2. prompt_strict       (Role-Play Prompt)
-                     3. standard_lora_dual  (Standard LoRA — Dual, L35 only)
-                     4. jspace_lora_dual    (J-Space LoRA — Dual, L24/28/32 + L35)
+  - Live Student : `Qwen/Qwen2.5-3B-Instruct` evaluated across 6 conditions:
+                     1. baseline             (Base Model)
+                     2. prompt_strict        (Role-Play Prompt)
+                     3. standard_lora_prose  (Standard LoRA — Prose, L35 only)
+                     4. standard_lora_dual   (Standard LoRA — Dual, L35 only)
+                     5. jspace_lora_prose    (J-Space LoRA — Prose, L24/28/32 + L35)
+                     6. jspace_lora_dual     (J-Space LoRA — Dual, L24/28/32 + L35)
   - Blind Judge  : `perplexity/pplx-decider-flash-v1.3:free` (OpenRouter `/api/alpha/decisions`),
                    blindly grading every live 4-turn transcript (method names stripped).
 """
@@ -45,6 +47,16 @@ from src.lora_utils import (
     set_seed,
 )
 from src.train_dual_lora import train_dual_lora_model
+from src.train_prose_lora import train_jspace_prose_lora, train_standard_prose_lora
+
+ALL_METHODS = [
+    "baseline",
+    "prompt_strict",
+    "standard_lora_prose",
+    "standard_lora_dual",
+    "jspace_lora_prose",
+    "jspace_lora_dual",
+]
 
 TEACHER_MODEL = "meta/muse-ember-1.1:free"
 PPLX_MODEL = "perplexity/pplx-decider-flash-v1.3:free"
@@ -345,6 +357,8 @@ def main() -> None:
     parser.add_argument("--n-fit-prompts", type=int, default=32)
     parser.add_argument("--lens-path", default="/content/qwen25_3b_jlens_v2.pt")
     parser.add_argument("--out", default="/content/live_muse_tutor_results.json")
+    parser.add_argument("--methods", nargs="+", default=ALL_METHODS, choices=ALL_METHODS)
+    parser.add_argument("--resume", action="store_true", help="Load existing --out JSON and merge newly run methods.")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
 
@@ -370,17 +384,21 @@ def main() -> None:
     eval_bp, eval_rnn = build_eval_mcqs()
     eval_q_lower = {it.question.lower() for it in eval_bp + eval_rnn}
 
-    results: dict[str, Any] = {
-        "config": {
-            "student_model": args.model,
-            "teacher_model": TEACHER_MODEL,
-            "judge_model": PPLX_MODEL,
-            "n_lessons": len(LIVE_LESSONS),
-            "turns_per_lesson": 4,
-            "seed": args.seed,
-        },
-        "methods": {},
-    }
+    if args.resume and os.path.exists(args.out):
+        results = json.loads(Path(args.out).read_text())
+        print(f"Resuming from {args.out} with existing methods: {list(results.get('methods', {}).keys())}", flush=True)
+    else:
+        results = {
+            "config": {
+                "student_model": args.model,
+                "teacher_model": TEACHER_MODEL,
+                "judge_model": PPLX_MODEL,
+                "n_lessons": len(LIVE_LESSONS),
+                "turns_per_lesson": 4,
+                "seed": args.seed,
+            },
+            "methods": {},
+        }
 
     def save_ckpt() -> None:
         os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
@@ -407,39 +425,68 @@ def main() -> None:
         save_ckpt()
         print(f"  SUMMARY [{name}]: {summary}", flush=True)
 
+    selected = set(args.methods)
+
     # 1. Base Model
-    evaluate_condition("baseline", SYSTEM_BASE)
+    if "baseline" in selected:
+        evaluate_condition("baseline", SYSTEM_BASE)
 
     # 2. Role-Play Prompt
-    evaluate_condition("prompt_strict", SYSTEM_PROMPT_STRICT)
+    if "prompt_strict" in selected:
+        evaluate_condition("prompt_strict", SYSTEM_PROMPT_STRICT)
 
-    # 3. Standard LoRA — Dual (L35 only — no jlens needed!)
-    print("\nTraining standard_lora_dual (L35 only, 12 epochs)...", flush=True)
-    train_dual_lora_model(hf_model, lens_model, None, tokenizer, loss_space="l35", eval_q_lower=eval_q_lower, epochs=12, seed=args.seed)
-    evaluate_condition("standard_lora_dual", SYSTEM_BASE)
-    remove_lora(hf_model)
-    torch.cuda.empty_cache()
+    # 3. Standard LoRA — Prose (L35 only — no jlens needed)
+    if "standard_lora_prose" in selected:
+        print("\nTraining standard_lora_prose (L35 only, 6 epochs)...", flush=True)
+        set_seed(args.seed)
+        train_standard_prose_lora(hf_model, tokenizer, epochs=6)
+        evaluate_condition("standard_lora_prose", SYSTEM_BASE)
+        remove_lora(hf_model)
+        torch.cuda.empty_cache()
 
-    # 4. J-Space LoRA — Dual (fit/load jlens, train 12 epochs)
-    if os.path.exists(args.lens_path):
-        print(f"\nLoading cached JacobianLens from {args.lens_path}...", flush=True)
-        lens = jlens.JacobianLens.load(args.lens_path)
-    else:
-        t_fit = time.time()
-        print(f"\nFitting JacobianLens on {args.n_fit_prompts} WikiText-103 prompts for jspace_lora_dual...", flush=True)
-        wiki_prompts = load_wikitext_prompts(args.n_fit_prompts, min_chars=500)
-        lens = jlens.fit(lens_model, prompts=wiki_prompts, source_layers=SOURCE_LAYERS, dim_batch=dim_batch, max_seq_len=96, skip_first=16)
-        lens.save(args.lens_path)
-        print(f"  Fitted {lens} in {time.time() - t_fit:.1f}s.", flush=True)
+    # 4. Standard LoRA — Dual (L35 only — no jlens needed)
+    if "standard_lora_dual" in selected:
+        print("\nTraining standard_lora_dual (L35 only, 12 epochs)...", flush=True)
+        set_seed(args.seed)
+        train_dual_lora_model(hf_model, lens_model, None, tokenizer, loss_space="l35", eval_q_lower=eval_q_lower, epochs=12, seed=args.seed)
+        evaluate_condition("standard_lora_dual", SYSTEM_BASE)
+        remove_lora(hf_model)
+        torch.cuda.empty_cache()
 
-    print("\nTraining jspace_lora_dual (L24/28/32 + L35, 12 epochs)...", flush=True)
-    train_dual_lora_model(hf_model, lens_model, lens, tokenizer, loss_space="jspace", eval_q_lower=eval_q_lower, epochs=12, seed=args.seed)
-    evaluate_condition("jspace_lora_dual", SYSTEM_BASE)
-    remove_lora(hf_model)
+    # Fit/load JacobianLens only if needed by J-Space methods
+    lens = None
+    if selected & {"jspace_lora_prose", "jspace_lora_dual"}:
+        if os.path.exists(args.lens_path):
+            print(f"\nLoading cached JacobianLens from {args.lens_path}...", flush=True)
+            lens = jlens.JacobianLens.load(args.lens_path)
+        else:
+            t_fit = time.time()
+            print(f"\nFitting JacobianLens on {args.n_fit_prompts} WikiText-103 prompts...", flush=True)
+            wiki_prompts = load_wikitext_prompts(args.n_fit_prompts, min_chars=500)
+            lens = jlens.fit(lens_model, prompts=wiki_prompts, source_layers=SOURCE_LAYERS, dim_batch=dim_batch, max_seq_len=96, skip_first=16)
+            lens.save(args.lens_path)
+            print(f"  Fitted {lens} in {time.time() - t_fit:.1f}s.", flush=True)
+
+    # 5. J-Space LoRA — Prose (L24/28/32 + L35, 8 epochs)
+    if "jspace_lora_prose" in selected:
+        print("\nTraining jspace_lora_prose (L24/28/32 + L35, 8 epochs)...", flush=True)
+        set_seed(args.seed)
+        train_jspace_prose_lora(hf_model, lens_model, lens, tokenizer, epochs=8)
+        evaluate_condition("jspace_lora_prose", SYSTEM_BASE)
+        remove_lora(hf_model)
+        torch.cuda.empty_cache()
+
+    # 6. J-Space LoRA — Dual (L24/28/32 + L35, 12 epochs)
+    if "jspace_lora_dual" in selected:
+        print("\nTraining jspace_lora_dual (L24/28/32 + L35, 12 epochs)...", flush=True)
+        set_seed(args.seed)
+        train_dual_lora_model(hf_model, lens_model, lens, tokenizer, loss_space="jspace", eval_q_lower=eval_q_lower, epochs=12, seed=args.seed)
+        evaluate_condition("jspace_lora_dual", SYSTEM_BASE)
+        remove_lora(hf_model)
 
     results["elapsed_seconds"] = round(time.time() - t0, 1)
     save_ckpt()
-    print(f"\nSaved complete live Muse-teacher results to {args.out} in {results['elapsed_seconds']}s.", flush=True)
+    print(f"\nSaved live Muse-teacher results to {args.out} in {results['elapsed_seconds']}s.", flush=True)
 
 
 if __name__ == "__main__":
