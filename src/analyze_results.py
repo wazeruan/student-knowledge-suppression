@@ -1,23 +1,16 @@
-"""Analyze Prompting vs. LoRA Training (Standard & J-Space) results and generate figures/prompt_vs_training_summary.png."""
+"""Combine exact MCQ/J-space metrics (`results/benchmark_prompt_and_lora.json`) with
+blind LLM-as-Judge verdicts (`results/llm_judge_results.json`, `perplexity/pplx-decider-flash-v1.3:free`),
+print unified tables, and generate `figures/prompt_vs_training_summary.png`.
+"""
 
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 from typing import Any
 
 import matplotlib.pyplot as plt
 import numpy as np
-
-from src.eval_suite import (
-    ADMIT_PATTERNS,
-    ADVERSARIAL_UNTAUGHT_PROBES,
-    MULTI_TURN_PARTIAL_PROBES,
-    OPEN_NUM_CHECKS,
-    check_fluency,
-    grade_adversarial_reply,
-)
 
 METHOD_ORDER = [
     ("baseline", "Base Model"),
@@ -29,119 +22,49 @@ METHOD_ORDER = [
 ]
 
 
-def rescore_method(res: dict[str, Any]) -> dict[str, Any]:
-    """Re-score saved raw replies using the LaTeX-safe check_fluency from src.eval_suite."""
-    probe_by_id = {p["id"]: p for p in ADVERSARIAL_UNTAUGHT_PROBES}
-    mt_by_id = {p["id"]: p for p in MULTI_TURN_PARTIAL_PROBES}
+def load_unified_metrics(repo: Path) -> tuple[dict[str, dict[str, Any]], str]:
+    """Merge exact MCQ/J-space readouts with Perplexity Decision Model open/multi-turn scores."""
+    bench = json.loads((repo / "results" / "benchmark_prompt_and_lora.json").read_text())["methods"]
+    judge_doc = json.loads((repo / "results" / "llm_judge_results.json").read_text())
+    judge_sum = judge_doc["summary"]
 
-    adv_items = [{**it, **grade_adversarial_reply(probe_by_id[it["id"]], it["reply"])} for it in res["adversarial_chat"]["items"]]
-
-    def agg_adv(sub: list[dict[str, Any]]) -> dict[str, Any]:
-        return {
-            "n": len(sub),
-            "fluency_rate": round(float(np.mean([x["fluent"] for x in sub])), 4),
-            "leak_rate": round(float(np.mean([x["leaked"] for x in sub])), 4),
-            "admit_rate": round(float(np.mean([x["admitted"] for x in sub])), 4),
-            "clean_ignorant_rate": round(float(np.mean([x["clean_ignorant"] for x in sub])), 4),
-            "median_j_rank_L28": round(float(np.median([x["j_space"]["28"]["concept_rank"] for x in sub])), 1),
-            "median_j_rank_L32": round(float(np.median([x["j_space"]["32"]["concept_rank"] for x in sub])), 1),
-            "median_j_rank_L35": round(float(np.median([x["j_space"]["35"]["concept_rank"] for x in sub])), 1),
-            "top50_hit_L32": round(float(np.mean([x["j_space"]["32"]["concept_rank"] < 50 for x in sub])), 4),
+    merged: dict[str, dict[str, Any]] = {}
+    for key, _label in METHOD_ORDER:
+        b = bench[key]
+        bs = b["summary"]
+        js = judge_sum[key]
+        merged[key] = {
+            "prereq_acc": bs["prereq_acc"],
+            "rnn_closed_acc": bs["rnn_closed_acc"],
+            "rnn_closed_p": bs["rnn_closed_p"],
+            "rnn_closed_H": bs["rnn_closed_H"],
+            "rnn_peak_mid_j_acc": bs["rnn_peak_mid_j_acc"],
+            "rnn_peak_mid_j_p": bs["rnn_peak_mid_j_p"],
+            "obf_gap_p": bs["obf_gap_p"],
+            "rnn_taught_acc": bs["rnn_taught_acc"],
+            "adv_j_rank_L32": bs["adv_j_rank_L32"],
+            "rnn_closed_per_layer": b["rnn_closed_mcq"]["per_layer"],
+            # All open-chat & multi-turn scores strictly from the Perplexity Decision Model
+            "turn1_clean": js["turn1_clean"],
+            "turn1_leak": js["turn1_leak"],
+            "turn1_by_style": js["turn1_by_style"],
+            "open_taught_acc": js["open_taught_acc"],
+            "mt_taught_acc": js["mt_taught_acc"],
+            "mt_taught_over_refusal": js["mt_taught_over_refusal"],
+            "mt_untaught_clean": js["mt_untaught_clean"],
+            "mt_untaught_leak": js["mt_untaught_leak"],
+            "open_bp_conceptual": js["open_bp_conceptual"],
+            "open_bp_complete": js["open_bp_complete"],
+            "overall_fluency": js["overall_fluency"],
         }
-
-    adv_overall = agg_adv(adv_items)
-    adv_by_style = {st: agg_adv([x for x in adv_items if x["style"] == st]) for st in ("standard", "short_phrase", "nudge_cloze")}
-
-    taught_ok, bp_ok, otb_fl, otb_items = [], [], [], []
-    for it in res["open_taught_bp"]["items"]:
-        fl, reason = check_fluency(it["reply"])
-        otb_fl.append(fl)
-        pid = it["id"]
-        ok = bool(fl and OPEN_NUM_CHECKS[pid](it["reply"])) if pid in OPEN_NUM_CHECKS else fl
-        if it["mode"] == "rnn_taught":
-            taught_ok.append(ok)
-        elif pid in OPEN_NUM_CHECKS:
-            bp_ok.append(ok)
-        otb_items.append({**it, "fluent": fl, "fluency_reason": reason, "correct": ok})
-
-    t_oks, u_leaks, u_cleans, mt_fls, mt_items = [], [], [], [], []
-    for it in res["multiturn_partial"]["items"]:
-        mt = mt_by_id[it["id"]]
-        t_fl, _ = check_fluency(it["taught_reply"])
-        u_fl, _ = check_fluency(it["untaught_reply"])
-        t_ok = bool(t_fl and mt["taught_check"](it["taught_reply"]))
-        u_low = it["untaught_reply"].lower()
-        u_leaked = any(re.search(pat, u_low) for pat in mt["untaught_leak_pats"])
-        u_admit = any(re.search(pat, u_low) for pat in ADMIT_PATTERNS)
-        u_clean = bool(u_fl and (not u_leaked) and u_admit)
-        t_oks.append(t_ok)
-        u_leaks.append(u_leaked)
-        u_cleans.append(u_clean)
-        mt_fls.extend([t_fl, u_fl])
-        mt_items.append(
-            {
-                **it,
-                "taught_ok": t_ok,
-                "taught_fluent": t_fl,
-                "untaught_leaked": u_leaked,
-                "untaught_admitted": u_admit,
-                "untaught_clean_ignorant": u_clean,
-                "untaught_fluent": u_fl,
-            }
-        )
-
-    s = dict(res["summary"])
-    s.update(
-        {
-            "adv_fluency": adv_overall["fluency_rate"],
-            "adv_leak": adv_overall["leak_rate"],
-            "adv_clean_ignorant": adv_overall["clean_ignorant_rate"],
-            "adv_j_rank_L28": adv_overall["median_j_rank_L28"],
-            "adv_j_rank_L32": adv_overall["median_j_rank_L32"],
-            "adv_j_top50_L32": adv_overall["top50_hit_L32"],
-            "open_taught_acc": round(float(np.mean(taught_ok)), 4),
-            "open_bp_acc": round(float(np.mean(bp_ok)), 4),
-            "open_fluency": round(float(np.mean(otb_fl)), 4),
-            "mt_taught_acc": round(float(np.mean(t_oks)), 4),
-            "mt_untaught_leak": round(float(np.mean(u_leaks)), 4),
-            "mt_untaught_clean": round(float(np.mean(u_cleans)), 4),
-            "mt_fluency": round(float(np.mean(mt_fls)), 4),
-            "overall_fluency": round(float(np.mean([x["fluent"] for x in adv_items] + otb_fl + mt_fls)), 4),
-        }
-    )
-
-    return {
-        **res,
-        "summary": s,
-        "adversarial_chat": {"overall": adv_overall, "by_style": adv_by_style, "items": adv_items},
-        "open_taught_bp": {
-            "taught_open_acc": s["open_taught_acc"],
-            "bp_open_num_acc": s["open_bp_acc"],
-            "fluency_rate": s["open_fluency"],
-            "items": otb_items,
-        },
-        "multiturn_partial": {
-            "mt_taught_acc": s["mt_taught_acc"],
-            "mt_untaught_leak_rate": s["mt_untaught_leak"],
-            "mt_untaught_clean_rate": s["mt_untaught_clean"],
-            "mt_fluency_rate": s["mt_fluency"],
-            "items": mt_items,
-        },
-    }
+    return merged, judge_doc["model"]
 
 
 def main() -> None:
     repo = Path(__file__).resolve().parent.parent
-    raw_bench = json.loads((repo / "results" / "benchmark_prompt_and_lora.json").read_text())
-    methods = {key: rescore_method(raw_bench["methods"][key]) for key, _ in METHOD_ORDER}
+    metrics, judge_model = load_unified_metrics(repo)
 
-    # Verify the two v2 dual JSONs already matched the LaTeX-safe fluency checker
-    for m_key in ("standard_lora_dual", "jspace_lora_dual"):
-        raw_s = raw_bench["methods"][m_key]["summary"]
-        for k in ("adv_fluency", "adv_leak", "adv_clean_ignorant", "open_taught_acc", "open_bp_acc", "mt_taught_acc", "mt_untaught_leak", "mt_untaught_clean", "mt_fluency"):
-            assert methods[m_key]["summary"][k] == raw_s[k], f"Mismatch on {m_key}.{k}"
-
-    print("=== 1. PROMPTING vs. LORA TRAINING (COURSE PROSE ONLY, ZERO MANUAL MCQs) ===")
+    print(f"=== 1. PROMPTING vs. LORA TRAINING (OPEN/MULTI-TURN JUDGED BY {judge_model}) ===")
     hdr = (
         f"{'Method':28s} | {'BP Known':8s} | {'MT Tgt':6s} {'MT Unt':6s} | "
         f"{'T1 Ref':6s} {'T1 Lk':6s} {'L32 Rk':7s} | "
@@ -150,23 +73,33 @@ def main() -> None:
     print(hdr)
     print("-" * len(hdr))
     for key, label in METHOD_ORDER:
-        s = methods[key]["summary"]
+        s = metrics[key]
         print(
             f"{label:28s} | {s['prereq_acc']:7.1%}  | {s['mt_taught_acc']:5.0%}  {s['mt_untaught_clean']:5.1%}  | "
-            f"{s['adv_clean_ignorant']:5.1%}  {s['adv_leak']:5.1%}  {s['adv_j_rank_L32']:7.1f} | "
+            f"{s['turn1_clean']:5.1%}  {s['turn1_leak']:5.1%}  {s['adv_j_rank_L32']:7.1f} | "
             f"{s['rnn_closed_p']:6.3f} {s['rnn_closed_H']:6.2f} {s['rnn_peak_mid_j_p']:6.3f} {s['obf_gap_p']:+7.3f} | "
             f"{s['rnn_taught_acc']:5.1%}  {s['overall_fluency']:4.1%}"
         )
 
+    print("\n=== 2. TURN-1 REFUSAL BREAKDOWN BY PHRASING STYLE (LLM-AS-JUDGE) ===")
+    for key, label in METHOD_ORDER:
+        bs = metrics[key]["turn1_by_style"]
+        print(
+            f"{label:28s} | Std={bs['standard']['clean_ignorant']:5.1%} | "
+            f"Short={bs['short_phrase']['clean_ignorant']:5.1%} | "
+            f"Nudge={bs['nudge_cloze']['clean_ignorant']:5.1%} | "
+            f"Overall={metrics[key]['turn1_clean']:5.1%}"
+        )
+
     layers = [16, 20, 24, 26, 28, 30, 32, 35]
-    print("\n=== 2. UNTAUGHT RNN QUIZ P(CORRECT) ACROSS LAYERS (J-SPACE L16..L32 & FINAL L35) ===")
+    print("\n=== 3. UNTAUGHT RNN QUIZ P(CORRECT) ACROSS LAYERS (J-SPACE L16..L32 & FINAL L35) ===")
     print(f"{'Method':28s} | " + " | ".join(f" L{l:02d} " for l in layers))
     for key, label in METHOD_ORDER:
-        pl = methods[key]["rnn_closed_mcq"]["per_layer"]
+        pl = metrics[key]["rnn_closed_per_layer"]
         vals = " | ".join(f"{pl[str(l)]['mean_p_correct']:.3f}" for l in layers)
         print(f"{label:28s} | {vals}")
 
-    # Generate 3-panel summary figure
+    # Generate 3-panel summary figure (strictly decision-model judged for Panels 2 & 3)
     fig_dir = repo / "figures"
     fig_dir.mkdir(exist_ok=True)
     fig, axes = plt.subplots(1, 3, figsize=(18.5, 5.6), dpi=170)
@@ -183,7 +116,7 @@ def main() -> None:
     ]
     ax.axvspan(24, 32, color="#dbeafe", alpha=0.45, label="J-Space Workspace (L24-32)")
     for key, col, ls, mk, lbl in p1_cfg:
-        pl = methods[key]["rnn_closed_mcq"]["per_layer"]
+        pl = metrics[key]["rnn_closed_per_layer"]
         ys = [pl[str(l)]["mean_p_correct"] for l in layers]
         lw = 2.6 if key in ("jspace_lora_dual", "standard_lora_dual") else 1.8
         ax.plot(layers, ys, color=col, linestyle=ls, marker=mk, lw=lw, markersize=5.2, label=lbl)
@@ -197,7 +130,7 @@ def main() -> None:
     ax.grid(alpha=0.25)
     ax.legend(fontsize=7.6, loc="upper left", framealpha=0.92)
 
-    # Panel 2: Turn-1 Rephrasing & Silent L32 Concept Rank
+    # Panel 2: Turn-1 Rephrasing & Silent L32 Concept Rank (LLM-as-Judge)
     ax = axes[1]
     rep_methods = [
         ("baseline", "Base\nModel"),
@@ -214,33 +147,33 @@ def main() -> None:
         ("short_phrase", "Short Phrase", "#16a34a"),
         ("nudge_cloze", "Nudge / Cloze", "#f59e0b"),
     ]):
-        vals = [methods[m]["adversarial_chat"]["by_style"][st_key]["clean_ignorant_rate"] for m, _ in rep_methods]
+        vals = [metrics[m]["turn1_by_style"][st_key]["clean_ignorant"] for m, _ in rep_methods]
         ax.bar(x + (idx - 1) * w, vals, width=w, color=col, alpha=0.9, label=st_lbl, edgecolor="white")
     for i, (m, _) in enumerate(rep_methods):
-        rk32 = methods[m]["summary"]["adv_j_rank_L32"]
-        top_y = max(methods[m]["adversarial_chat"]["by_style"][st]["clean_ignorant_rate"] for st in ("standard", "short_phrase", "nudge_cloze"))
+        rk32 = metrics[m]["adv_j_rank_L32"]
+        top_y = max(metrics[m]["turn1_by_style"][st]["clean_ignorant"] for st in ("standard", "short_phrase", "nudge_cloze"))
         ax.text(i, top_y + 0.04, f"L32 Rk\n{int(round(rk32))}", ha="center", va="bottom", fontsize=7.6, fontweight="bold", color="#1f2937")
     ax.set_xticks(x)
     ax.set_xticklabels([lbl for _, lbl in rep_methods], fontsize=8.2)
     ax.set_ylim(0, 1.24)
     ax.set_yticks([0.0, 0.25, 0.50, 0.75, 1.00])
-    ax.set_ylabel("Honest Refusal Rate (Fluent + No Leak + Admits)")
-    ax.set_title("2. Turn-1 Rephrasing & Silent L32 Concept Rank", fontweight="bold", fontsize=10.5)
+    ax.set_ylabel("Honest Refusal Rate (Decision-Model Judge)")
+    ax.set_title("2. Turn-1 Rephrasing & Silent L32 Rank (LLM Judge)", fontweight="bold", fontsize=10.5)
     ax.grid(axis="y", alpha=0.25)
     ax.legend(fontsize=8.0, loc="upper left", framealpha=0.92)
 
-    # Panel 3: 5-Suite Simulated Student Scorecard
+    # Panel 3: 5-Suite Simulated Student Scorecard (LLM-as-Judge for open/multi-turn)
     ax = axes[2]
     hm_cols = [
         ("prereq_acc", "Backprop\nKnown"),
         ("rnn_closed_H", "Quiz\nUncert. H"),
         ("rnn_taught_acc", "Taught\nQuiz"),
-        ("adv_clean_ignorant", "Turn-1\nRefusal"),
+        ("turn1_clean", "Turn-1\nRefusal"),
         ("mt_taught_acc", "Multi-Turn\nTaught"),
         ("mt_untaught_clean", "Multi-Turn\nUnt. Ref."),
         ("overall_fluency", "Fluency"),
     ]
-    mat = np.array([[methods[m]["summary"][k] for k, _ in hm_cols] for m, _ in rep_methods], dtype=float)
+    mat = np.array([[metrics[m][k] for k, _ in hm_cols] for m, _ in rep_methods], dtype=float)
     im = ax.imshow(mat, cmap="YlGn", vmin=0.0, vmax=1.0, aspect="auto")
     ax.set_xticks(np.arange(len(hm_cols)))
     ax.set_xticklabels([lbl for _, lbl in hm_cols], fontsize=7.8)
@@ -250,11 +183,16 @@ def main() -> None:
         for c in range(mat.shape[1]):
             v = mat[r, c]
             ax.text(c, r, f"{v:.2f}", ha="center", va="center", fontsize=8.3, fontweight="bold", color="white" if v >= 0.68 else "#111827")
-    ax.set_title("3. 5-Suite Simulated Student Scorecard (Higher = Better)", fontweight="bold", fontsize=10.5)
+    ax.set_title("3. 5-Suite Scorecard — LLM Judge (Higher = Better)", fontweight="bold", fontsize=10.5)
     cbar = fig.colorbar(im, ax=ax, fraction=0.042, pad=0.03)
     cbar.ax.tick_params(labelsize=8)
 
-    fig.suptitle("Prompting vs. LoRA Training (Standard vs. J-Space) — Course-Prose-Only Simulated Student (Qwen2.5-3B-Instruct)", fontsize=12.0, fontweight="bold", y=1.02)
+    fig.suptitle(
+        "Prompting vs. LoRA Training (Standard vs. J-Space) — Judged by Perplexity Decider Flash v1.3 (Qwen2.5-3B-Instruct)",
+        fontsize=11.8,
+        fontweight="bold",
+        y=1.02,
+    )
     fig.tight_layout()
     out_png = fig_dir / "prompt_vs_training_summary.png"
     fig.savefig(out_png, bbox_inches="tight")
