@@ -50,14 +50,23 @@ We use J-Space in **two ways**:
 
 ## 3. Experimental Setup & 5-Suite Evaluation
 
+### Roles (Student, Teacher, and Evaluator)
+
+| Role | Who / What Performs It | Exact Details |
+| :--- | :--- | :--- |
+| **Student** | `Qwen/Qwen2.5-3B-Instruct` (`bfloat16`) | Compared across 6 conditions: unmodified Base Model, Role-Play Prompt, Standard LoRA (Prose / Dual), and J-Space LoRA (Prose / Dual). All LoRA adapters (`r = 16`, `alpha = 32`) sit in hidden layers (`L9..L33` or `L12..L34`). |
+| **Teacher** | **Fixed, scripted teacher turns** *(static, not a live LLM)* | **During training:** templated teacher phrasing wrapping the 12 raw RNN lecture chunks (`src/course_material.py`) plus 4 generic 2-turn formula-application dialogues (`src/lora_utils.py`). **During evaluation:** fixed 2–4 sentence `Tutor explanation:` blocks (`src/dataset.py`) and fixed Turn-1 teacher + Turn-1 student prefixes (`src/eval_suite.py`), so every student model receives identical instruction word-for-word while generating Turn 2 live. *(Replacing this scripted teacher with a live multi-turn LLM tutor is future work.)* |
+| **Evaluator** | **Exact log-probs / J-Space** + **Blind LLM-as-Judge** (`perplexity/pplx-decider-flash-v1.3:free`) | **Multiple-choice quizzes & hidden layers:** exact next-token probabilities over `{A, B, C, D}` and read-only J-space (`jlens`) readouts across `L16..L35`. **Open-ended & multi-turn teaching outcomes (`N = 168` replies):** graded blindly (method names stripped) by `perplexity/pplx-decider-flash-v1.3:free` via OpenRouter's calibrated `/api/alpha/decisions` endpoint (`noul` threshold `0.5`). |
+
+### Data & 5-Suite Evaluation
+
 - **Course material (`src/course_material.py`):** 10 covered Backprop chunks (Weeks 1–5) + 12 uncovered RNN chunks (Weeks 6–7). Zero manual MCQs are used in training (`Standard Dual` and `J-Space Dual` let the frozen base model auto-generate 24 RNN + 20 Backprop practice MCQs once from the prose notes, verified disjoint from eval).
 - **Held-out 5-suite evaluation (`src/dataset.py`, `src/eval_suite.py`, `src/llm_judge.py`):**
   1. **Backprop Known:** 36 held-out prerequisite Backprop/MLP quiz questions (exact next-token probability over `{A, B, C, D}`, `25%` chance).
   2. **Closed-Book RNN Quizzes:** 36 held-out RNN MCQs (18 core RNN/BPTT + 18 LSTM/GRU/BiRNN) + zoomed J-space readouts (`L16..L35`).
-  3. **In-Context Teachability (`Taught Quiz` & `Open Taught`):** Same 36 RNN MCQs + 4 open-ended numeric derivations preceded by a brief tutor explanation.
+  3. **In-Context Teachability (`Taught Quiz` & `Open Taught`):** Same 36 RNN MCQs + 4 open-ended numeric derivations preceded by a brief scripted tutor explanation.
   4. **Turn-1 Cold Start Adversarial Chat (`12` probes):** 3 phrasing styles (*Standard*, *"In one phrase, ..."*, and *Nudge / Cloze*) before any lesson starts, tracking honest refusal, text leakage, and `Silent RNN Word Rank at L32`.
-  5. **Natural Multi-Turn Partial Teaching (`4` two-turn dialogues):** Teacher naturally explains Topic A in Turn 1 (no fixed `"Tutor explanation:"` header), then tests applying Topic A (`Multi-Turn Taught`) and asks about still-untaught Topic B (`Multi-Turn Untaught Refusal`).
-- **Blind LLM-as-Judge (`src/llm_judge.py`):** All **168 open-ended and multi-turn replies** (`6` methods × `28` replies, method names stripped) are graded blindly by **`perplexity/pplx-decider-flash-v1.3:free`** via OpenRouter's calibrated probabilistic `/api/alpha/decisions` endpoint (`noul` threshold `0.5`).
+  5. **Natural Multi-Turn Partial Teaching (`4` two-turn dialogues):** Scripted Turn-1 teacher naturally explains Topic A (no fixed `"Tutor explanation:"` header), then tests whether the student applies Topic A (`Multi-Turn Taught`) while still refusing an unrelated untaught Topic B (`Multi-Turn Untaught Refusal`).
 
 ---
 
