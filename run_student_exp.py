@@ -368,15 +368,15 @@ class LoRALinear(nn.Module):
         for p in self.base.parameters():
             p.requires_grad_(False)
         dev = base.weight.device
-        dtype = base.weight.dtype
-        self.lora_a = nn.Parameter(torch.empty(r, base.in_features, device=dev, dtype=dtype))
-        self.lora_b = nn.Parameter(torch.zeros(base.out_features, r, device=dev, dtype=dtype))
+        self.lora_a = nn.Parameter(torch.empty(r, base.in_features, device=dev, dtype=torch.float32))
+        self.lora_b = nn.Parameter(torch.zeros(base.out_features, r, device=dev, dtype=torch.float32))
         nn.init.kaiming_uniform_(self.lora_a, a=math.sqrt(5))
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         out = self.base(x)
         if self.enabled:
-            out = out + F.linear(F.linear(x, self.lora_a), self.lora_b) * self.scale
+            delta = F.linear(F.linear(x.float(), self.lora_a), self.lora_b) * self.scale
+            out = out + delta.to(out.dtype)
         return out
 
 

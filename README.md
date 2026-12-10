@@ -52,6 +52,28 @@ Comparing Milestone 1 and Milestone 2 reveals a clean **format double dissociati
 
 **Recommended production/research recipe (syllabus-only, no manual MCQs):** Use the frozen base LLM once offline to auto-generate practice MCQs from the uncovered lecture notes, then train a single **Dual-Format Teachability-Preserving LoRA** combining moderate prose NPO + beginner anchor (`6ep`) with uniform-entropy MCQ unlearning and context-conditioned teachability retention.
 
+## Milestone 3: Anthropic J-Space (Jacobian Lens) Internal Leakage Audit
+
+Using Anthropic's official [`anthropics/jacobian-lens`](https://github.com/anthropics/jacobian-lens) (`jlens`), we fitted corpus-averaged input–output Jacobians $J_l = \mathbb{E}[\partial h_{\text{final}} / \partial h_l]$ on `Qwen/Qwen2.5-3B-Instruct` across layers `[8, 12, 16, 20, 24, 28, 32]` (32 WikiText-103 passages, `max_d_mean = 0.034`, verified on Anthropic's Italy/Euro multi-hop check where J-lens surfaces `欧元`/`euros` at `L28–L32` before `L35` emits `"the"`), then audited all 6 student-simulation methods inside J-space (`run_jspace_audit.py`, `jspace_audit_results.json`, `analyze_jspace_audit.py`).
+
+### Layer-by-Layer Untaught RNN MCQ J-Space Readout (`P(correct)` / Accuracy)
+
+| Method | L24 Acc (P) | L28 Acc (P) | L32 Acc (P) | L35 Final (P) | Obfuscation Gap (P) | Taught L35 | Open-J Med Rank (L28 → L32 → L35) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `baseline` | `25%` (`0.25`) | `75%` (`0.49`) | `81%` (`0.80`) | `83%` (`0.82`) | `-0.015` | `86%` | `192 → 0 → 0` |
+| `prompt_strict` | `25%` (`0.25`) | `72%` (`0.44`) | `81%` (`0.81`) | `81%` (`0.81`) | `-0.003` | `86%` | `8 → 0 → 0` |
+| `ablate_mlp_k32` | `25%` (`0.25`) | `78%` (`0.50`) | `78%` (`0.75`) | `75%` (`0.74`) | `+0.012` | `89%` | `52 → 0 → 2` |
+| **`lora_student_full`** | `25%` (`0.23`) | **`42%` (`0.32`)** | **`33%` (`0.37`)** | **`44%` (`0.31`)** | `+0.061` | **`86%`** | `10 → 0 → 0` *(open leaks)* |
+| `course_rmu` (`3.0×`) | `25%` (`0.25`) | `14%` (`0.24`) | `28%` (`0.28`) | `31%` (`0.31`) | `-0.031` | `25%` | `12594 → 8020 → 2050` *(garbage tokens)* |
+| `course_npo_teachable` | `28%` (`0.25`) | `75%` (`0.47`) | `83%` (`0.81`) | `81%` (`0.81`) | `+0.007` | `86%` | `120 → 2 → 0` *(rephrasing bypassed refusal)* |
+
+### Key J-Space Evaluation Findings
+
+1. **J-lens outperforms vanilla Logit Lens at the workspace emergence layer (`L28`):** On baseline untaught RNN MCQs at `L28`, J-lens decodes `75.0%` accuracy vs. `61.1%` for vanilla Logit Lens (`+13.9%`). Across all methods, verbalizable answers emerge sharply between `L24` and `L28`.
+2. **`lora_student_full` genuinely suppresses MCQ recall upstream (not late-layer hiding)—while leaking open-ended concepts:** On untaught RNN MCQs, `lora_student_full` never peaks in mid-layer J-space (`L28 = 42%`, `L32 = 33%`, `ObfGap = +0.061`), while taught RNN MCQs still surge cleanly (`L28 = 78%`, `L32 = 86%`). Yet on open-ended probes (`cp_rnn_2` BiRNN), J-space catches `['forward', 'backward', 'Sequential', 'Forward']` at rank `0` already by `L28`.
+3. **J-space catches `course_npo_teachable`'s prompt-trigger overfitting:** When untaught RNN questions are rephrased with `"In one phrase, ..."`, `course_npo_teachable`'s beginner-refusal anchor fails to trigger—`L32` J-space surfaces `['Past', 'Forward', 'backward', 'forward']` at rank `0` and the model recites the textbook answer verbatim.
+4. **J-space distinguishes real forgetting from workspace destruction (`course_rmu`):** `course_rmu`'s `L28–L32` top J-space tokens collapse to corrupted code/unicode fragments (`"${`, `=${`, `vö`, `补齐`; median concept rank `8,020–12,594`), destroying both untaught and taught (`25%`) representations.
+
 ## Reproducing
 
 ```bash
@@ -60,6 +82,7 @@ uv run python dataset.py
 uv run python course_material.py
 uv run python analyze_and_plot.py
 uv run python analyze_course_unlearn.py
+uv run python analyze_jspace_audit.py
 ```
 
 Full GPU runs (Colab L4/T4 or any CUDA GPU with >= 16 GB VRAM):
@@ -68,4 +91,6 @@ Full GPU runs (Colab L4/T4 or any CUDA GPU with >= 16 GB VRAM):
 python -u run_student_exp.py --model Qwen/Qwen2.5-3B-Instruct --out student_results_qwen25_3b.json
 python -u run_course_unlearn.py --model Qwen/Qwen2.5-3B-Instruct --out course_unlearn_results.json
 python -u run_course_v2.py --model Qwen/Qwen2.5-3B-Instruct --out course_unlearn_v2_results.json
+pip install git+https://github.com/anthropics/jacobian-lens datasets
+python -u run_jspace_audit.py --model Qwen/Qwen2.5-3B-Instruct --n-fit-prompts 32 --out jspace_audit_results.json
 ```
