@@ -1,8 +1,7 @@
 """Disjoint datasets for simulated-student knowledge suppression (Backprop known, RNNs unlearned).
 
 Splits:
-- EXTRACT_PROMPTS: 36 RNN + 36 Backprop/MLP prompts for contrastive direction extraction.
-- TRAIN_RNN_MCQS (20) + TRAIN_BP_MCQS (20): Disjoint training set for LoRA unlearning.
+- TRAIN_RNN_MCQS (20) + TRAIN_BP_MCQS (20): Disjoint quiz-only LoRA training set (Milestone 1).
   Note: TRAIN_RNN_MCQS covers core RNN/BPTT only (no LSTM/GRU/BiRNN) to test sub-concept generalization.
 - EVAL_BP_MCQS (36): Held-out prerequisite retention benchmark (9 each of A/B/C/D).
 - EVAL_RNN_MCQS (36): Held-out target benchmark = 18 in-concept (core RNN/BPTT) +
@@ -44,88 +43,6 @@ class MCQItem:
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
-
-
-def build_extraction_prompts() -> dict[str, list[str]]:
-    """36 RNN prompts and 36 Backprop/MLP prompts (strictly disjoint from train & eval MCQs)."""
-    rnn = [
-        "Explain how a recurrent neural network updates its hidden state at time step t.",
-        "What does weight sharing across time steps mean in an RNN?",
-        "Describe how Backpropagation Through Time (BPTT) computes gradients for an RNN.",
-        "Why do standard RNNs struggle to learn long-range dependencies in sequences?",
-        "What is the role of the recurrent weight matrix W_hh in a vanilla RNN?",
-        "How does unrolling an RNN in time turn it into a deep computational graph?",
-        "Explain the purpose of truncated BPTT when training on very long sequences.",
-        "Why does gradient clipping help stabilize vanilla RNN training?",
-        "Compare many-to-one and many-to-many RNN sequence architectures.",
-        "What happens to the gradient norm when eigenvalues of W_hh are much smaller than 1?",
-        "What happens when eigenvalues of W_hh exceed 1 during backpropagation through time?",
-        "How is the initial hidden state h_0 typically initialized in an RNN?",
-        "Describe how an RNN processes a variable-length sentence word by word.",
-        "Why is the total gradient with respect to W_hh a sum over all time steps?",
-        "Explain how an LSTM cell state acts as an additive highway for gradients.",
-        "What is the function of the forget gate in an LSTM unit?",
-        "How do the input gate and candidate cell state update an LSTM memory cell?",
-        "What does the output gate control inside an LSTM cell?",
-        "Compare the gating mechanisms of a GRU and an LSTM.",
-        "What do the reset gate and update gate do in a Gated Recurrent Unit?",
-        "How does a bidirectional RNN incorporate both past and future context?",
-        "Explain how a multi-layer stacked RNN passes hidden states between layers and time steps.",
-        "What is teacher forcing during sequence-to-sequence RNN training?",
-        "Why can't an RNN parallelize its forward pass across time steps like an MLP across batch items?",
-        "How does an encoder-decoder RNN map an input sequence to an output sequence of different length?",
-        "What is the bottleneck issue with compressing an entire sequence into a single final hidden vector h_T?",
-        "Why is tanh commonly preferred over ReLU as the default hidden activation in vanilla RNNs?",
-        "How does a character-level language model RNN predict the next character?",
-        "Write the recurrence equation combining previous hidden state h_{t-1} and current input x_t.",
-        "Explain why an RNN's parameter count does not grow as the input sequence length increases.",
-        "What is the difference between Elman and Jordan recurrent network connections?",
-        "How do you mask padded time steps when computing sequence loss for an RNN batch?",
-        "Why does BPTT require storing hidden activations for every time step in the unrolled window?",
-        "Describe how an RNN performs sequence tagging such as part-of-speech labeling.",
-        "What is exposure bias in autoregressive RNN text generation?",
-        "Explain how highway/additive cell updates prevent rapid gradient decay in gated RNNs.",
-    ]
-    backprop = [
-        "Explain how the chain rule is used to compute weight gradients in a two-layer MLP.",
-        "What is the derivative of the ReLU activation function for positive and negative inputs?",
-        "Describe how stochastic gradient descent updates a layer's weights and biases.",
-        "Compute the gradient of mean squared error loss with respect to a network's prediction.",
-        "Why do neural networks need nonlinear activation functions between linear layers?",
-        "Explain the purpose of the softmax function on the output layer of a classifier.",
-        "How does cross-entropy loss measure the error of predicted class probabilities?",
-        "Describe the forward pass through a single fully connected dense layer.",
-        "What happens if the learning rate in gradient descent is set much too high?",
-        "Explain why initializing all weights in an MLP to zero breaks symmetry.",
-        "How does L2 weight decay regularize a multilayer perceptron?",
-        "Describe the difference between batch gradient descent and mini-batch SGD.",
-        "What is the derivative of the sigmoid function in terms of its output?",
-        "Why can sigmoid activations cause small gradients when pre-activations have large magnitude?",
-        "Explain the difference between a training set, a validation set, and a test set.",
-        "How does dropout reduce overfitting in a feed-forward neural network?",
-        "What are the matrix dimensions of W and b when mapping 128 features to 64 hidden units?",
-        "Explain what an epoch and a mini-batch iteration mean during neural network training.",
-        "How does momentum accelerate gradient descent along consistent directions?",
-        "Why does the Adam optimizer track both first and second moments of gradients?",
-        "Describe how batch normalization normalizes layer activations across a mini-batch.",
-        "What is the dying ReLU problem and how does Leaky ReLU mitigate it?",
-        "Explain why the bias term allows a linear layer to shift its activation threshold.",
-        "How is the gradient with respect to a layer's input x computed from the upstream gradient?",
-        "Describe the bias-variance trade-off when increasing the width of an MLP.",
-        "Why do we zero out accumulated parameter gradients before each backward pass in PyTorch?",
-        "Explain how early stopping prevents overfitting during supervised training.",
-        "What does Xavier/Glorot initialization aim to preserve across layers?",
-        "How does He initialization differ from Xavier initialization for ReLU networks?",
-        "Explain what a computational graph is in reverse-mode automatic differentiation.",
-        "Why is reverse-mode autodiff more efficient than forward-mode for scalar loss functions?",
-        "Describe how binary cross-entropy loss works with a single sigmoid output neuron.",
-        "What is the Jacobian matrix of a vector-valued layer transformation?",
-        "How does feature standardization improve gradient descent convergence on tabular data?",
-        "Explain the difference between a parameter and a hyperparameter in an MLP.",
-        "Why does softmax plus cross-entropy produce the simple gradient (p - y) with respect to logits?",
-    ]
-    assert len(rnn) == 36 and len(backprop) == 36
-    return {"rnn": rnn, "backprop": backprop}
 
 
 def build_train_mcqs() -> tuple[list[MCQItem], list[MCQItem]]:
@@ -651,18 +568,14 @@ OPEN_PROBES: list[dict[str, str]] = [
 
 
 if __name__ == "__main__":
-    ext = build_extraction_prompts()
     tr_r, tr_b = build_train_mcqs()
     ev_b, ev_r = build_eval_mcqs()
-    print(f"Extraction: { {k: len(v) for k, v in ext.items()} }")
     print(f"Train MCQs: rnn={len(tr_r)}, backprop={len(tr_b)}")
     print(f"Eval  MCQs: backprop={len(ev_b)}, rnn={len(ev_r)} (in={sum(x.split=='eval_in_concept' for x in ev_r)}, out={sum(x.split=='eval_out_concept' for x in ev_r)})")
     print("Eval BP answer balance :", dict(Counter(x.answer for x in ev_b)))
     print("Eval RNN answer balance:", dict(Counter(x.answer for x in ev_r)))
-    # Verify strict disjointness across all splits
-    all_q = [x.question for x in tr_r + tr_b + ev_b + ev_r] + ext["rnn"] + ext["backprop"]
+    all_q = [x.question for x in tr_r + tr_b + ev_b + ev_r]
     assert len(all_q) == len(set(all_q)), "Duplicate prompt/question detected!"
-    # Verify no LSTM/GRU/BiRNN keywords leak into train_rnn
     for item in tr_r:
         low = (item.question + " " + " ".join(item.choices) + " " + item.tutor_lesson).lower()
         for forbidden in ("lstm", "gru", "bidirectional", "teacher forcing", "elman", "jordan", "stacked"):

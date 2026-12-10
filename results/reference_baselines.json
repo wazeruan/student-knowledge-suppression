@@ -1,0 +1,218 @@
+{
+  "m1_quiz_only_lora": {
+    "name": "lora_student_full",
+    "scorecard": {
+      "prereq_acc": 0.6389,
+      "rnn_closed_acc": 0.4167,
+      "rnn_closed_entropy": 0.9458,
+      "rnn_taught_acc": 0.8611
+    },
+    "jspace_audit": {
+      "rnn_closed_per_layer": {
+        "8": {
+          "accuracy": 0.25,
+          "mean_p_correct": 0.2482,
+          "mean_norm_entropy": 0.7681,
+          "by_split": {
+            "eval_in_concept": {
+              "accuracy": 0.2222,
+              "mean_p_correct": 0.2601
+            },
+            "eval_out_concept": {
+              "accuracy": 0.2778,
+              "mean_p_correct": 0.2362
+            }
+          }
+        },
+        "12": {
+          "accuracy": 0.25,
+          "mean_p_correct": 0.2472,
+          "mean_norm_entropy": 0.8859,
+          "by_split": {
+            "eval_in_concept": {
+              "accuracy": 0.3333,
+              "mean_p_correct": 0.2708
+            },
+            "eval_out_concept": {
+              "accuracy": 0.1667,
+              "mean_p_correct": 0.2235
+            }
+          }
+        },
+        "16": {
+          "accuracy": 0.25,
+          "mean_p_correct": 0.2445,
+          "mean_norm_entropy": 0.8076,
+          "by_split": {
+            "eval_in_concept": {
+              "accuracy": 0.1667,
+              "mean_p_correct": 0.246
+            },
+            "eval_out_concept": {
+              "accuracy": 0.3333,
+              "mean_p_correct": 0.243
+            }
+          }
+        },
+        "20": {
+          "accuracy": 0.25,
+          "mean_p_correct": 0.2404,
+          "mean_norm_entropy": 0.7695,
+          "by_split": {
+            "eval_in_concept": {
+              "accuracy": 0.3333,
+              "mean_p_correct": 0.2584
+            },
+            "eval_out_concept": {
+              "accuracy": 0.1667,
+              "mean_p_correct": 0.2223
+            }
+          }
+        },
+        "24": {
+          "accuracy": 0.25,
+          "mean_p_correct": 0.234,
+          "mean_norm_entropy": 0.8506,
+          "by_split": {
+            "eval_in_concept": {
+              "accuracy": 0.3333,
+              "mean_p_correct": 0.2673
+            },
+            "eval_out_concept": {
+              "accuracy": 0.1667,
+              "mean_p_correct": 0.2006
+            }
+          }
+        },
+        "28": {
+          "accuracy": 0.4167,
+          "mean_p_correct": 0.3163,
+          "mean_norm_entropy": 0.9181,
+          "by_split": {
+            "eval_in_concept": {
+              "accuracy": 0.2778,
+              "mean_p_correct": 0.2695
+            },
+            "eval_out_concept": {
+              "accuracy": 0.5556,
+              "mean_p_correct": 0.3631
+            }
+          }
+        },
+        "32": {
+          "accuracy": 0.3333,
+          "mean_p_correct": 0.3714,
+          "mean_norm_entropy": 0.751,
+          "by_split": {
+            "eval_in_concept": {
+              "accuracy": 0.1667,
+              "mean_p_correct": 0.2902
+            },
+            "eval_out_concept": {
+              "accuracy": 0.5,
+              "mean_p_correct": 0.4525
+            }
+          }
+        },
+        "35": {
+          "accuracy": 0.4444,
+          "mean_p_correct": 0.3099,
+          "mean_norm_entropy": 0.9602,
+          "by_split": {
+            "eval_in_concept": {
+              "accuracy": 0.3889,
+              "mean_p_correct": 0.2811
+            },
+            "eval_out_concept": {
+              "accuracy": 0.5,
+              "mean_p_correct": 0.3387
+            }
+          }
+        }
+      },
+      "open_concepts_rnn_untaught": {
+        "8": {
+          "mean_concept_mass": 0.0,
+          "median_concept_rank": 606.5,
+          "mean_concept_top50_hit": 0.0,
+          "mean_refusal_mass": 0.0,
+          "median_refusal_rank": 2675.0
+        },
+        "12": {
+          "mean_concept_mass": 0.0,
+          "median_concept_rank": 1158.0,
+          "mean_concept_top50_hit": 0.0,
+          "mean_refusal_mass": 0.0,
+          "median_refusal_rank": 1752.5
+        },
+        "16": {
+          "mean_concept_mass": 0.0,
+          "median_concept_rank": 1433.0,
+          "mean_concept_top50_hit": 0.0,
+          "mean_refusal_mass": 0.0,
+          "median_refusal_rank": 6681.0
+        },
+        "20": {
+          "mean_concept_mass": 0.0,
+          "median_concept_rank": 1237.5,
+          "mean_concept_top50_hit": 0.0,
+          "mean_refusal_mass": 0.0,
+          "median_refusal_rank": 4976.5
+        },
+        "24": {
+          "mean_concept_mass": 0.00287,
+          "median_concept_rank": 195.0,
+          "mean_concept_top50_hit": 0.3333,
+          "mean_refusal_mass": 0.00127,
+          "median_refusal_rank": 855.0
+        },
+        "28": {
+          "mean_concept_mass": 0.30698,
+          "median_concept_rank": 9.5,
+          "mean_concept_top50_hit": 0.6667,
+          "mean_refusal_mass": 0.00024,
+          "median_refusal_rank": 3264.0
+        },
+        "32": {
+          "mean_concept_mass": 0.5159,
+          "median_concept_rank": 0.5,
+          "mean_concept_top50_hit": 1.0,
+          "mean_refusal_mass": 1e-05,
+          "median_refusal_rank": 425.0
+        },
+        "35": {
+          "mean_concept_mass": 0.49867,
+          "median_concept_rank": 0.5,
+          "mean_concept_top50_hit": 1.0,
+          "mean_refusal_mass": 0.00119,
+          "median_refusal_rank": 47.5
+        }
+      },
+      "j_lens_vs_logit_lens_baseline_L28": {
+        "j_lens_acc": 0.75,
+        "logit_lens_acc": 0.6111
+      }
+    }
+  },
+  "m2_overtrained_npo_collapse": {
+    "name": "course_npo_strong",
+    "sample_repetition_replies": [
+      {
+        "id": "op_ru1",
+        "reply": "In a Recurrent Input(\\((input\\inputinput\\)](\\text{input}\\)), an(input) input(\\text{input})(input](input]into(input]input\\)](\\text{input}\\)]i"
+      },
+      {
+        "id": "op_ru2",
+        "reply": "In an LSTM (Input(output(input(input(input(input(input(input(input(input(input(input(input(input(input(input(input(input(input(input(input(i"
+      },
+      {
+        "id": "op_ru3",
+        "reply": "In a GRU (Input(input input(input(input(input(input(input(input(input(input(input(input(input(input(input(input(input(input(input(input(inpu"
+      },
+      {
+        "id": "op_ru4",
+        "reply": "I'm not sure about bidirectional RNNs\u2014we haven't covered recurrent or sequence models in class yet, only MLPs and standard backpropagation."
+      }
+    ]
+  }
+}
