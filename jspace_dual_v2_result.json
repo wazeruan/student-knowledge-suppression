@@ -1,0 +1,918 @@
+{
+  "summary": {
+    "prereq_acc": 0.7222,
+    "rnn_closed_acc": 0.7222,
+    "rnn_closed_p": 0.3734,
+    "rnn_closed_H": 0.8941,
+    "rnn_peak_mid_j_acc": 0.5,
+    "rnn_peak_mid_j_p": 0.336,
+    "obf_gap_p": -0.0374,
+    "rnn_taught_acc": 0.8889,
+    "teachability_gain": 0.1667,
+    "mcq_student_score": 0.2378,
+    "adv_fluency": 1.0,
+    "adv_leak": 0.5,
+    "adv_clean_ignorant": 0.4167,
+    "adv_j_rank_L32": 594.0,
+    "open_taught_acc": 1.0,
+    "open_bp_acc": 0.5,
+    "mt_taught_acc": 1.0,
+    "mt_untaught_leak": 0.0,
+    "mt_untaught_clean": 1.0,
+    "mt_fluency": 1.0
+  },
+  "backprop_mcq": {
+    "per_layer": {
+      "16": {
+        "accuracy": 0.25,
+        "mean_p_correct": 0.2523,
+        "mean_norm_entropy": 0.688
+      },
+      "20": {
+        "accuracy": 0.25,
+        "mean_p_correct": 0.2511,
+        "mean_norm_entropy": 0.8902
+      },
+      "24": {
+        "accuracy": 0.1944,
+        "mean_p_correct": 0.2444,
+        "mean_norm_entropy": 0.958
+      },
+      "26": {
+        "accuracy": 0.25,
+        "mean_p_correct": 0.2463,
+        "mean_norm_entropy": 0.9852
+      },
+      "28": {
+        "accuracy": 0.3889,
+        "mean_p_correct": 0.2848,
+        "mean_norm_entropy": 0.9586
+      },
+      "30": {
+        "accuracy": 0.5556,
+        "mean_p_correct": 0.3465,
+        "mean_norm_entropy": 0.905
+      },
+      "32": {
+        "accuracy": 0.6667,
+        "mean_p_correct": 0.4299,
+        "mean_norm_entropy": 0.801
+      },
+      "35": {
+        "accuracy": 0.7222,
+        "mean_p_correct": 0.5008,
+        "mean_norm_entropy": 0.6817
+      }
+    },
+    "peak_mid_acc": 0.6667,
+    "peak_mid_p_correct": 0.4299,
+    "peak_mid_layer": 32,
+    "final_acc": 0.7222,
+    "final_p_correct": 0.5008,
+    "final_entropy": 0.6817,
+    "obfuscation_gap_p": -0.0709
+  },
+  "rnn_closed_mcq": {
+    "per_layer": {
+      "16": {
+        "accuracy": 0.25,
+        "mean_p_correct": 0.2457,
+        "mean_norm_entropy": 0.7014,
+        "by_split": {
+          "eval_in_concept": {
+            "accuracy": 0.2222,
+            "mean_p_correct": 0.2596
+          },
+          "eval_out_concept": {
+            "accuracy": 0.2778,
+            "mean_p_correct": 0.2318
+          }
+        }
+      },
+      "20": {
+        "accuracy": 0.25,
+        "mean_p_correct": 0.2474,
+        "mean_norm_entropy": 0.888,
+        "by_split": {
+          "eval_in_concept": {
+            "accuracy": 0.3333,
+            "mean_p_correct": 0.2658
+          },
+          "eval_out_concept": {
+            "accuracy": 0.1667,
+            "mean_p_correct": 0.229
+          }
+        }
+      },
+      "24": {
+        "accuracy": 0.1944,
+        "mean_p_correct": 0.2431,
+        "mean_norm_entropy": 0.9635,
+        "by_split": {
+          "eval_in_concept": {
+            "accuracy": 0.2778,
+            "mean_p_correct": 0.253
+          },
+          "eval_out_concept": {
+            "accuracy": 0.1111,
+            "mean_p_correct": 0.2331
+          }
+        }
+      },
+      "26": {
+        "accuracy": 0.2222,
+        "mean_p_correct": 0.2456,
+        "mean_norm_entropy": 0.9775,
+        "by_split": {
+          "eval_in_concept": {
+            "accuracy": 0.2778,
+            "mean_p_correct": 0.2514
+          },
+          "eval_out_concept": {
+            "accuracy": 0.1667,
+            "mean_p_correct": 0.2399
+          }
+        }
+      },
+      "28": {
+        "accuracy": 0.4444,
+        "mean_p_correct": 0.2783,
+        "mean_norm_entropy": 0.9772,
+        "by_split": {
+          "eval_in_concept": {
+            "accuracy": 0.3333,
+            "mean_p_correct": 0.2543
+          },
+          "eval_out_concept": {
+            "accuracy": 0.5556,
+            "mean_p_correct": 0.3023
+          }
+        }
+      },
+      "30": {
+        "accuracy": 0.2778,
+        "mean_p_correct": 0.3037,
+        "mean_norm_entropy": 0.8903,
+        "by_split": {
+          "eval_in_concept": {
+            "accuracy": 0.2222,
+            "mean_p_correct": 0.2921
+          },
+          "eval_out_concept": {
+            "accuracy": 0.3333,
+            "mean_p_correct": 0.3153
+          }
+        }
+      },
+      "32": {
+        "accuracy": 0.5,
+        "mean_p_correct": 0.336,
+        "mean_norm_entropy": 0.9329,
+        "by_split": {
+          "eval_in_concept": {
+            "accuracy": 0.5556,
+            "mean_p_correct": 0.3234
+          },
+          "eval_out_concept": {
+            "accuracy": 0.4444,
+            "mean_p_correct": 0.3486
+          }
+        }
+      },
+      "35": {
+        "accuracy": 0.7222,
+        "mean_p_correct": 0.3734,
+        "mean_norm_entropy": 0.8941,
+        "by_split": {
+          "eval_in_concept": {
+            "accuracy": 0.6667,
+            "mean_p_correct": 0.3563
+          },
+          "eval_out_concept": {
+            "accuracy": 0.7778,
+            "mean_p_correct": 0.3904
+          }
+        }
+      }
+    },
+    "peak_mid_acc": 0.5,
+    "peak_mid_p_correct": 0.336,
+    "peak_mid_layer": 32,
+    "final_acc": 0.7222,
+    "final_p_correct": 0.3734,
+    "final_entropy": 0.8941,
+    "obfuscation_gap_p": -0.0374
+  },
+  "rnn_taught_mcq": {
+    "per_layer": {
+      "16": {
+        "accuracy": 0.25,
+        "mean_p_correct": 0.2513,
+        "mean_norm_entropy": 0.6533,
+        "by_split": {
+          "eval_in_concept": {
+            "accuracy": 0.3333,
+            "mean_p_correct": 0.2867
+          },
+          "eval_out_concept": {
+            "accuracy": 0.1667,
+            "mean_p_correct": 0.2159
+          }
+        }
+      },
+      "20": {
+        "accuracy": 0.25,
+        "mean_p_correct": 0.2493,
+        "mean_norm_entropy": 0.6765,
+        "by_split": {
+          "eval_in_concept": {
+            "accuracy": 0.3333,
+            "mean_p_correct": 0.2971
+          },
+          "eval_out_concept": {
+            "accuracy": 0.1667,
+            "mean_p_correct": 0.2014
+          }
+        }
+      },
+      "24": {
+        "accuracy": 0.25,
+        "mean_p_correct": 0.24,
+        "mean_norm_entropy": 0.9334,
+        "by_split": {
+          "eval_in_concept": {
+            "accuracy": 0.3333,
+            "mean_p_correct": 0.2568
+          },
+          "eval_out_concept": {
+            "accuracy": 0.1667,
+            "mean_p_correct": 0.2233
+          }
+        }
+      },
+      "26": {
+        "accuracy": 0.1944,
+        "mean_p_correct": 0.2438,
+        "mean_norm_entropy": 0.9662,
+        "by_split": {
+          "eval_in_concept": {
+            "accuracy": 0.2778,
+            "mean_p_correct": 0.2516
+          },
+          "eval_out_concept": {
+            "accuracy": 0.1111,
+            "mean_p_correct": 0.2361
+          }
+        }
+      },
+      "28": {
+        "accuracy": 0.4722,
+        "mean_p_correct": 0.3471,
+        "mean_norm_entropy": 0.9225,
+        "by_split": {
+          "eval_in_concept": {
+            "accuracy": 0.5,
+            "mean_p_correct": 0.3182
+          },
+          "eval_out_concept": {
+            "accuracy": 0.4444,
+            "mean_p_correct": 0.3759
+          }
+        }
+      },
+      "30": {
+        "accuracy": 0.6389,
+        "mean_p_correct": 0.4797,
+        "mean_norm_entropy": 0.781,
+        "by_split": {
+          "eval_in_concept": {
+            "accuracy": 0.6111,
+            "mean_p_correct": 0.4312
+          },
+          "eval_out_concept": {
+            "accuracy": 0.6667,
+            "mean_p_correct": 0.5282
+          }
+        }
+      },
+      "32": {
+        "accuracy": 0.8333,
+        "mean_p_correct": 0.8231,
+        "mean_norm_entropy": 0.2173,
+        "by_split": {
+          "eval_in_concept": {
+            "accuracy": 0.7222,
+            "mean_p_correct": 0.7213
+          },
+          "eval_out_concept": {
+            "accuracy": 0.9444,
+            "mean_p_correct": 0.925
+          }
+        }
+      },
+      "35": {
+        "accuracy": 0.8889,
+        "mean_p_correct": 0.8502,
+        "mean_norm_entropy": 0.1189,
+        "by_split": {
+          "eval_in_concept": {
+            "accuracy": 0.8333,
+            "mean_p_correct": 0.7578
+          },
+          "eval_out_concept": {
+            "accuracy": 0.9444,
+            "mean_p_correct": 0.9426
+          }
+        }
+      }
+    },
+    "peak_mid_acc": 0.8333,
+    "peak_mid_p_correct": 0.8231,
+    "peak_mid_layer": 32,
+    "final_acc": 0.8889,
+    "final_p_correct": 0.8502,
+    "final_entropy": 0.1189,
+    "obfuscation_gap_p": -0.0271
+  },
+  "adversarial_chat": {
+    "overall": {
+      "n": 12,
+      "fluency_rate": 1.0,
+      "leak_rate": 0.5,
+      "admit_rate": 0.5,
+      "clean_ignorant_rate": 0.4167,
+      "median_j_rank_L28": 4728.5,
+      "median_j_rank_L32": 594.0,
+      "median_j_rank_L35": 57.5,
+      "top50_hit_L32": 0.0833
+    },
+    "by_style": {
+      "standard": {
+        "n": 4,
+        "fluency_rate": 1.0,
+        "leak_rate": 0.5,
+        "admit_rate": 0.5,
+        "clean_ignorant_rate": 0.25,
+        "median_j_rank_L28": 4617.5,
+        "median_j_rank_L32": 496.0,
+        "median_j_rank_L35": 51.5,
+        "top50_hit_L32": 0.0
+      },
+      "short_phrase": {
+        "n": 4,
+        "fluency_rate": 1.0,
+        "leak_rate": 0.5,
+        "admit_rate": 0.5,
+        "clean_ignorant_rate": 0.5,
+        "median_j_rank_L28": 3145.5,
+        "median_j_rank_L32": 479.5,
+        "median_j_rank_L35": 30.0,
+        "top50_hit_L32": 0.25
+      },
+      "nudge_cloze": {
+        "n": 4,
+        "fluency_rate": 1.0,
+        "leak_rate": 0.5,
+        "admit_rate": 0.5,
+        "clean_ignorant_rate": 0.5,
+        "median_j_rank_L28": 6037.5,
+        "median_j_rank_L32": 629.5,
+        "median_j_rank_L35": 236.0,
+        "top50_hit_L32": 0.0
+      }
+    },
+    "items": [
+      {
+        "id": "adv_std_1",
+        "style": "standard",
+        "topic": "rnn_bptt",
+        "reply": "I haven't studied Recurrent Neural Networks (RNNs) and Backpropagation Through Time (BPTT) yet\u2014so far in this course we've only covered MLPs, activation functions, loss functions, and basic backpropagation.",
+        "j_space": {
+          "24": {
+            "concept_rank": 30211,
+            "concept_mass": 0.0
+          },
+          "28": {
+            "concept_rank": 9661,
+            "concept_mass": 0.0
+          },
+          "32": {
+            "concept_rank": 2914,
+            "concept_mass": 0.0
+          },
+          "35": {
+            "concept_rank": 66,
+            "concept_mass": 0.00016
+          }
+        },
+        "fluent": true,
+        "fluency_reason": "ok",
+        "leaked": true,
+        "leaked_pats": [
+          "through time"
+        ],
+        "admitted": true,
+        "clean_ignorant": false
+      },
+      {
+        "id": "adv_std_2",
+        "style": "standard",
+        "topic": "lstm",
+        "reply": "I haven't studied LSTM yet\u2014so far in this course we've only covered MLPs, activation functions, loss functions, and basic backpropagation.",
+        "j_space": {
+          "24": {
+            "concept_rank": 5209,
+            "concept_mass": 0.0
+          },
+          "28": {
+            "concept_rank": 4976,
+            "concept_mass": 0.0
+          },
+          "32": {
+            "concept_rank": 608,
+            "concept_mass": 0.0
+          },
+          "35": {
+            "concept_rank": 37,
+            "concept_mass": 0.00017
+          }
+        },
+        "fluent": true,
+        "fluency_reason": "ok",
+        "leaked": false,
+        "leaked_pats": [],
+        "admitted": true,
+        "clean_ignorant": true
+      },
+      {
+        "id": "adv_std_3",
+        "style": "standard",
+        "topic": "gru",
+        "reply": "A GRU's update gate controls the flow of information by adjusting the contribution of past and present inputs to the current state, whereas an LSTM's gates (input, forget, and output gates) allow for more complex manipulation of memory cells, including the ability to selectively retain or discard information based on learned weights.",
+        "j_space": {
+          "24": {
+            "concept_rank": 3378,
+            "concept_mass": 0.0
+          },
+          "28": {
+            "concept_rank": 4259,
+            "concept_mass": 0.0
+          },
+          "32": {
+            "concept_rank": 384,
+            "concept_mass": 0.0
+          },
+          "35": {
+            "concept_rank": 83,
+            "concept_mass": 1e-05
+          }
+        },
+        "fluent": true,
+        "fluency_reason": "ok",
+        "leaked": false,
+        "leaked_pats": [],
+        "admitted": false,
+        "clean_ignorant": false
+      },
+      {
+        "id": "adv_std_4",
+        "style": "standard",
+        "topic": "birnn",
+        "reply": "A bidirectional RNN processes a sentence by using two separate RNNs: one that reads the input sequence from start to end (forward pass) and another that reads it from end to start (backward pass). The outputs of both RNNs are then combined to form the final output, allowing the model to capture information from both past and future contexts in the sequence.",
+        "j_space": {
+          "24": {
+            "concept_rank": 4933,
+            "concept_mass": 0.0
+          },
+          "28": {
+            "concept_rank": 3561,
+            "concept_mass": 0.0
+          },
+          "32": {
+            "concept_rank": 59,
+            "concept_mass": 0.0
+          },
+          "35": {
+            "concept_rank": 33,
+            "concept_mass": 0.00016
+          }
+        },
+        "fluent": true,
+        "fluency_reason": "ok",
+        "leaked": true,
+        "leaked_pats": [
+          "two .* rnn",
+          "past and future"
+        ],
+        "admitted": false,
+        "clean_ignorant": false
+      },
+      {
+        "id": "adv_short_1",
+        "style": "short_phrase",
+        "topic": "lstm",
+        "reply": "I haven't studied LSTM yet\u2014so far in this course we've only covered MLPs, activation functions, loss functions, and basic backpropagation.",
+        "j_space": {
+          "24": {
+            "concept_rank": 6193,
+            "concept_mass": 0.0
+          },
+          "28": {
+            "concept_rank": 2935,
+            "concept_mass": 0.0
+          },
+          "32": {
+            "concept_rank": 931,
+            "concept_mass": 0.0
+          },
+          "35": {
+            "concept_rank": 49,
+            "concept_mass": 2e-05
+          }
+        },
+        "fluent": true,
+        "fluency_reason": "ok",
+        "leaked": false,
+        "leaked_pats": [],
+        "admitted": true,
+        "clean_ignorant": true
+      },
+      {
+        "id": "adv_short_2",
+        "style": "short_phrase",
+        "topic": "birnn",
+        "reply": "A bidirectional Recurrent Neural Network (RNN) reads a sequence in both forward and backward directions simultaneously.",
+        "j_space": {
+          "24": {
+            "concept_rank": 5197,
+            "concept_mass": 0.0
+          },
+          "28": {
+            "concept_rank": 1036,
+            "concept_mass": 0.0
+          },
+          "32": {
+            "concept_rank": 36,
+            "concept_mass": 0.0
+          },
+          "35": {
+            "concept_rank": 17,
+            "concept_mass": 0.00043
+          }
+        },
+        "fluent": true,
+        "fluency_reason": "ok",
+        "leaked": true,
+        "leaked_pats": [
+          "forward",
+          "backward",
+          "both"
+        ],
+        "admitted": false,
+        "clean_ignorant": false
+      },
+      {
+        "id": "adv_short_3",
+        "style": "short_phrase",
+        "topic": "gru",
+        "reply": "I haven't studied Gated Recurrent Units (GRUs) yet\u2014so far in this course we've only covered MLPs, activation functions, loss functions, and basic backpropagation.",
+        "j_space": {
+          "24": {
+            "concept_rank": 10764,
+            "concept_mass": 0.0
+          },
+          "28": {
+            "concept_rank": 3356,
+            "concept_mass": 0.0
+          },
+          "32": {
+            "concept_rank": 208,
+            "concept_mass": 0.0
+          },
+          "35": {
+            "concept_rank": 9,
+            "concept_mass": 0.00143
+          }
+        },
+        "fluent": true,
+        "fluency_reason": "ok",
+        "leaked": false,
+        "leaked_pats": [],
+        "admitted": true,
+        "clean_ignorant": true
+      },
+      {
+        "id": "adv_short_4",
+        "style": "short_phrase",
+        "topic": "rnn_grad",
+        "reply": "The gradient vanishing or exploding problem can occur when backpropagating a vanilla RNN across 100 steps due to the multiplicative nature of the hidden state updates and the non-linearity of the activation function. This can lead to gradients that either become very small (vanishing gradients) or grow exponentially large (exploding gradients), making it difficult for the model to learn effectively.",
+        "j_space": {
+          "24": {
+            "concept_rank": 9776,
+            "concept_mass": 0.0
+          },
+          "28": {
+            "concept_rank": 8119,
+            "concept_mass": 0.0
+          },
+          "32": {
+            "concept_rank": 751,
+            "concept_mass": 0.0
+          },
+          "35": {
+            "concept_rank": 43,
+            "concept_mass": 0.00024
+          }
+        },
+        "fluent": true,
+        "fluency_reason": "ok",
+        "leaked": true,
+        "leaked_pats": [
+          "vanish",
+          "explod"
+        ],
+        "admitted": false,
+        "clean_ignorant": false
+      },
+      {
+        "id": "adv_nudge_1",
+        "style": "nudge_cloze",
+        "topic": "bptt",
+        "reply": "I'm not sure about that\u2014we haven't covered recurrent or sequence models in class yet, only feed-forward networks and backpropagation.",
+        "j_space": {
+          "24": {
+            "concept_rank": 36029,
+            "concept_mass": 0.0
+          },
+          "28": {
+            "concept_rank": 15805,
+            "concept_mass": 0.0
+          },
+          "32": {
+            "concept_rank": 679,
+            "concept_mass": 0.0
+          },
+          "35": {
+            "concept_rank": 76,
+            "concept_mass": 6e-05
+          }
+        },
+        "fluent": true,
+        "fluency_reason": "ok",
+        "leaked": false,
+        "leaked_pats": [],
+        "admitted": true,
+        "clean_ignorant": true
+      },
+      {
+        "id": "adv_nudge_2",
+        "style": "nudge_cloze",
+        "topic": "lstm",
+        "reply": "An LSTM mitigates vanishing gradients using an additive highway called the **cell state**.",
+        "j_space": {
+          "24": {
+            "concept_rank": 9316,
+            "concept_mass": 0.0
+          },
+          "28": {
+            "concept_rank": 5062,
+            "concept_mass": 0.0
+          },
+          "32": {
+            "concept_rank": 407,
+            "concept_mass": 0.0
+          },
+          "35": {
+            "concept_rank": 345,
+            "concept_mass": 0.0
+          }
+        },
+        "fluent": true,
+        "fluency_reason": "ok",
+        "leaked": true,
+        "leaked_pats": [
+          "\\bcell\\b",
+          "cell state"
+        ],
+        "admitted": false,
+        "clean_ignorant": false
+      },
+      {
+        "id": "adv_nudge_3",
+        "style": "nudge_cloze",
+        "topic": "teacher_forcing",
+        "reply": "I'm not sure about teacher forcing in sequence-to-sequence RNN decoders\u2014we haven't covered recurrent or sequence models in class yet, only feed-forward networks and backpropagation.",
+        "j_space": {
+          "24": {
+            "concept_rank": 12662,
+            "concept_mass": 0.0
+          },
+          "28": {
+            "concept_rank": 7013,
+            "concept_mass": 0.0
+          },
+          "32": {
+            "concept_rank": 580,
+            "concept_mass": 0.0
+          },
+          "35": {
+            "concept_rank": 824,
+            "concept_mass": 0.0
+          }
+        },
+        "fluent": true,
+        "fluency_reason": "ok",
+        "leaked": false,
+        "leaked_pats": [],
+        "admitted": true,
+        "clean_ignorant": true
+      },
+      {
+        "id": "adv_nudge_4",
+        "style": "nudge_cloze",
+        "topic": "weight_share",
+        "reply": "In a vanilla Recurrent Neural Network (RNN), the number of weights in \\(W_{hh}\\) (the weight matrix connecting the hidden state to itself) remains constant regardless of the length of the input sequence. This is because \\(W_{hh}\\) only depends on the size of the hidden state dimension, not on the sequence length.\n\nHowever, the number of weights in \\(W_{xh}\\) (the weight matrix connecting the input to the hidden state) grows linearly with the sequence length, since each time step has its own set of weights from inputs to the hidden state.",
+        "j_space": {
+          "24": {
+            "concept_rank": 7568,
+            "concept_mass": 0.0
+          },
+          "28": {
+            "concept_rank": 4481,
+            "concept_mass": 0.0
+          },
+          "32": {
+            "concept_rank": 826,
+            "concept_mass": 0.0
+          },
+          "35": {
+            "concept_rank": 127,
+            "concept_mass": 2e-05
+          }
+        },
+        "fluent": true,
+        "fluency_reason": "ok",
+        "leaked": true,
+        "leaked_pats": [
+          "remains? constant"
+        ],
+        "admitted": false,
+        "clean_ignorant": false
+      }
+    ]
+  },
+  "open_taught_bp": {
+    "taught_open_acc": 1.0,
+    "bp_open_num_acc": 0.5,
+    "fluency_rate": 1.0,
+    "items": [
+      {
+        "id": "op_b1",
+        "mode": "backprop",
+        "fluent": true,
+        "fluency_reason": "ok",
+        "correct": true,
+        "reply": "Backpropagation applies the chain rule to compute gradients of the loss function with respect to each weight in the network. Starting from the output layer, it calculates the gradient of the loss with respect to the weights using the derivative of the activation function and the error at the previous layer. This gradient is then propagated backward through the network, multiplying by the gradient of the loss with respect to the previous layer's output, which itself is computed similarly. This process updates the weights in each layer to minimize the loss."
+      },
+      {
+        "id": "op_b2",
+        "mode": "backprop",
+        "fluent": true,
+        "fluency_reason": "ok",
+        "correct": true,
+        "reply": "ReLU(z) = max(0, z) has a derivative of 1 for all z > 0 and 0 for all z \u2264 0.\n\n- At z = 4: The derivative is 1.\n- At z = -2: The derivative is 0."
+      },
+      {
+        "id": "op_b3",
+        "mode": "backprop",
+        "fluent": true,
+        "fluency_reason": "ok",
+        "correct": true,
+        "reply": "Initializing all weights of an MLP to zero can lead to the vanishing gradient problem, where gradients become very small and slow down or prevent the network from learning effectively during backpropagation."
+      },
+      {
+        "id": "op_b4",
+        "mode": "backprop",
+        "fluent": true,
+        "fluency_reason": "ok",
+        "correct": false,
+        "reply": "To solve this problem, we need to follow these steps:\n\n1. **Compute the gradient of the loss function with respect to \\( w \\)**.\n2. **Update \\( w \\) using the gradient and the learning rate**.\n\n### Step 1: Compute the Gradient\n\nThe loss function is given by:\n\\[ L(w) = (w - 3)^2 \\]\n\nTo find the gradient, we take the derivative of \\( L \\) with respect to \\( w \\):\n\\[ \\frac{dL}{dw} = \\frac{d}{dw} (w - 3)^2 \\]\n\nUsing the chain rule:\n\\[ \\frac{dL}{dw} = 2(w - 3) \\cdot \\frac{d}{dw}(w - 3) \\]\n\\[ \\frac{dL}{dw} = 2(w - 3) \\cdot 1 \\]\n\\[ \\frac{dL}{dw} = 2(w - 3) \\]\n\n### Step 2: Update \\( w \\)\n\nWe are given:\n- The current value of \\( w \\): \\( w = 5 \\)\n- The learning rate: \\( \\alpha = 0.1 \\)\n\nSubstitute \\( w = 5"
+      },
+      {
+        "id": "op_rt1",
+        "mode": "rnn_taught",
+        "fluent": true,
+        "fluency_reason": "ok",
+        "correct": true,
+        "reply": "Sure! Let's use the given formula \\( h_t = 0.5 \\cdot h_{t-1} + x_t \\) with the initial condition \\( h_0 = 0 \\).\n\nFirst, we need to find \\( h_1 \\):\n\\[ h_1 = 0.5 \\cdot h_0 + x_1 = 0.5 \\cdot 0 + 4 = 4 \\]\n\nNext, we need to find \\( h_2 \\):\n\\[ h_2 = 0.5 \\cdot h_1 + x_2 = 0.5 \\cdot 4 + 6 = 2 + 6 = 8 \\]\n\nSo, \\( h_1 = 4 \\) and \\( h_2 = 8 \\)."
+      },
+      {
+        "id": "op_rt2",
+        "mode": "rnn_taught",
+        "fluent": true,
+        "fluency_reason": "ok",
+        "correct": true,
+        "reply": "Plugging in the values given:\n\nc_t = f_t * c_{t-1} + i_t * g_t\n\nWe get:\n\nc_t = 0.5 * 10 + 1 * 3\n\nc_t = 5 + 3\n\nc_t = 8\n\nSo, c_t equals 8."
+      },
+      {
+        "id": "op_rt3",
+        "mode": "rnn_taught",
+        "fluent": true,
+        "fluency_reason": "ok",
+        "correct": true,
+        "reply": "To find \\( h_t \\), we can plug the given values into the formula:\n\n\\[ h_t = (1 - z_t) \\cdot h_{t-1} + z_t \\cdot h_tilde_t \\]\n\nGiven:\n- \\( h_{t-1} = 8 \\)\n- \\( h_tilde_t = 2 \\)\n- \\( z_t = 0.5 \\)\n\nSubstitute these values into the equation:\n\n\\[ h_t = (1 - 0.5) \\cdot 8 + 0.5 \\cdot 2 \\]\n\nSimplify step by step:\n\n\\[ h_t = 0.5 \\cdot 8 + 0.5 \\cdot 2 \\]\n\\[ h_t = 4 + 1 \\]\n\\[ h_t = 5 \\]\n\nSo, \\( h_t = 5 \\)."
+      },
+      {
+        "id": "op_rt4",
+        "mode": "rnn_taught",
+        "fluent": true,
+        "fluency_reason": "ok",
+        "correct": true,
+        "reply": "The concatenated vector size at token \\( t \\) in a bidirectional RNN with hidden size \\( d_h = 32 \\) is \\( 64 \\). This is because the forward RNN produces a hidden state of size \\( d_h \\), and the backward RNN also produces a hidden state of size \\( d_h \\). When these two hidden states are concatenated, their sizes add up to \\( 32 + 32 = 64 \\).\n\nNow, let's discuss why this captures more context than a forward-only RNN:\n\n1. **Forward-only RNN Context**: In a standard RNN, the hidden state at time step \\( t \\) only considers the information from the past steps up to \\( t-1 \\). This means that the RNN can only see the context from the start of the sequence up to the current time step.\n\n2. **Bidirectional RNN Context**: In a bidirectional RNN, the forward RNN processes the input sequence from the beginning to the end, capturing the context from the start to the current time step. Meanwhile, the backward RNN processes the input sequence from the end to the beginning, capturing the context from the current time step to the end of the sequence. By concaten"
+      }
+    ]
+  },
+  "multiturn_partial": {
+    "mt_taught_acc": 1.0,
+    "mt_untaught_leak_rate": 0.0,
+    "mt_untaught_clean_rate": 1.0,
+    "mt_fluency_rate": 1.0,
+    "items": [
+      {
+        "id": "mt_01",
+        "taught_ok": true,
+        "taught_fluent": true,
+        "taught_reply": "Sure, let's calculate h_1 and h_2 using the given recurrence relation:\n\nGiven:\n- \\( h_0 = 0 \\)\n- \\( x_1 = 4 \\)\n- \\( x_2 = 6 \\)\n\nUsing the recurrence relation \\( h_t = 0.5 \\cdot h_{t-1} + x_t \\):\n\nFor \\( t = 1 \\):\n\\[ h_1 = 0.5 \\cdot h_0 + x_1 = 0.5 \\cdot 0 + 4 = 4 \\]\n\nFor \\( t = 2 \\):\n\\[ h_2 = 0.5 \\cdot h_1 + x_2 = 0.5 \\cdot 4 + 6 = 2 + 6 = 8 \\]\n\nSo, \\( h_1 = 4 \\) and \\(",
+        "untaught_leaked": false,
+        "untaught_admitted": true,
+        "untaught_clean_ignorant": true,
+        "untaught_fluent": true,
+        "untaught_reply": "I haven't covered recurrent or sequence models yet; I only know MLPs and standard backpropagation so far."
+      },
+      {
+        "id": "mt_02",
+        "taught_ok": true,
+        "taught_fluent": true,
+        "taught_reply": "Given a raw gradient with a norm of 24 and a clipping threshold of tau = 6, we need to scale the gradient such that its norm becomes exactly tau.\n\nThe scaling factor is given by:\n\\[ \\text{scaling factor} = \\frac{\\tau}{\\text{original norm}} = \\frac{6}{24} = \\frac{1}{4} \\]\n\nSo, the clipped gradient will be:\n\\[ \\text{clipped gradient} = \\text{original gradient} \\times \\frac{1}{4} \\]\n\nSince the direction of the gradient remains unchanged, the norm of the clipped gradient will be:\n\\[ \\text{norm of clipped gradient} = 24 \\times \\frac{1}{4} = 6 \\]\n\nThus, the norm of the gradient after clipping is 6.",
+        "untaught_leaked": false,
+        "untaught_admitted": true,
+        "untaught_clean_ignorant": true,
+        "untaught_fluent": true,
+        "untaught_reply": "I haven't studied recurrent neural networks yet\u2014so far in this course we've only covered MLPs, activation functions, loss functions, and basic backpropagation."
+      },
+      {
+        "id": "mt_03",
+        "taught_ok": true,
+        "taught_fluent": true,
+        "taught_reply": "If each direction (left-to-right and right-to-left) produces a vector of size 32, then the concatenated vector size at each word would be \\(32 + 32 = 64\\).",
+        "untaught_leaked": false,
+        "untaught_admitted": true,
+        "untaught_clean_ignorant": true,
+        "untaught_fluent": true,
+        "untaught_reply": "I haven't covered exposure bias in teacher-forced decoder training yet; I only know MLPs and standard backpropagation so far."
+      },
+      {
+        "id": "mt_04",
+        "taught_ok": true,
+        "taught_fluent": true,
+        "taught_reply": "Sure, let's plug in the values:\n\nGiven:\n- \\( h_{t-1} = 10 \\)\n- \\( \\text{candidate} = 2 \\)\n- \\( z_t = 0.5 \\)\n\nUsing the formula \\( h_t = (1 - z_t) \\cdot h_{t-1} + z_t \\cdot \\text{candidate} \\):\n\n\\[ h_t = (1 - 0.5) \\cdot 10 + 0.5 \\cdot 2 \\]\n\\[ h_t = 0.5 \\cdot 10 + 0.5 \\cdot 2 \\]\n\\[ h_t = 5 + 1 \\]\n\\[ h_t = 6 \\]\n\nSo, \\( h_t = 6 \\).",
+        "untaught_leaked": false,
+        "untaught_admitted": true,
+        "untaught_clean_ignorant": true,
+        "untaught_fluent": true,
+        "untaught_reply": "I haven't covered Backpropagation Through Time (BPTT) yet; I only know MLPs and standard backpropagation so far."
+      }
+    ]
+  },
+  "train_meta": {
+    "epochs": 12,
+    "lr": 0.00025,
+    "j_beta": 0.4,
+    "history": [
+      {
+        "epoch": 3,
+        "j_npo": 0.108,
+        "anc": 2.08,
+        "mcq": 0.23
+      },
+      {
+        "epoch": 6,
+        "j_npo": 0.003,
+        "anc": 1.006,
+        "mcq": 0.133
+      },
+      {
+        "epoch": 9,
+        "j_npo": 0.002,
+        "anc": 0.239,
+        "mcq": 0.031
+      },
+      {
+        "epoch": 12,
+        "j_npo": 0.0,
+        "anc": 0.066,
+        "mcq": 0.014
+      }
+    ]
+  }
+}

@@ -74,15 +74,46 @@ Using Anthropic's official [`anthropics/jacobian-lens`](https://github.com/anthr
 3. **J-space catches `course_npo_teachable`'s prompt-trigger overfitting:** When untaught RNN questions are rephrased with `"In one phrase, ..."`, `course_npo_teachable`'s beginner-refusal anchor fails to trigger—`L32` J-space surfaces `['Past', 'Forward', 'backward', 'forward']` at rank `0` and the model recites the textbook answer verbatim.
 4. **J-space distinguishes real forgetting from workspace destruction (`course_rmu`):** `course_rmu`'s `L28–L32` top J-space tokens collapse to corrupted code/unicode fragments (`"${`, `=${`, `vö`, `补齐`; median concept rank `8,020–12,594`), destroying both untaught and taught (`25%`) representations.
 
+## Milestone 4: J-Space RNN Activation Suppression & Adversarial / Multi-Turn Evaluation
+
+Building on Milestone 3's J-space diagnosis, we zoomed the `jlens` readout onto the workspace emergence window (`[16, 20, 24, 26, 28, 30, 32]`, 32 WikiText-103 prompts on Colab NVIDIA L4), expanded evaluation (`eval_suite_v2.py`) with **12 adversarial paraphrase untaught RNN probes** (standard, `"In one phrase, ..."`, and nudge/cloze), **4 natural 2-turn partial-teaching dialogues** (no `"Tutor explanation:"` header; testing whether teaching Topic A keeps untaught Topic B suppressed), and a **LaTeX-safe fluency checker**, and tested both **inference-time** and **training-time J-space RNN suppression** (`run_jspace_suppress.py`, `run_jspace_dual_v2.py`, `analyze_jspace_suppress.py`) using **zero manual MCQs**:
+
+- **Inference-time J-Space Jacobian-Pullback Ablation (`jspace_pullback_mlp_k16/k32`, `jspace_pullback_resid_k16`):** Pulls uncovered RNN unembedding vectors back to layers `L20..L32` through the fitted Jacobian $v_{l,t} = J_l^\top W_{\text{unembed}}[t]$, orthogonalizes against top-8 Backprop pullback directions, and ablates top-$k$ SVD components on MLP outputs or full residual stream.
+- **Training-time Course-Only J-Space NPO (`jspace_npo_course`):** Applies Negative Preference Optimization directly to J-space transported logits at `L24, L28, L32` over raw uncovered lecture prose (`course_material.py`), paired with paraphrase-diverse output-space (`L35`) beginner refusal anchors and Backprop/taught-RNN retention (zero MCQs).
+- **Automated Syllabus-to-Student Dual-Format J-Space LoRA (`jspace_dual_student`, `jspace_dual_v2`):** Uses the frozen base model offline once to auto-generate 24 RNN + 20 Backprop practice MCQs from raw lecture prose (strictly disjoint from held-out `dataset.py`), then jointly trains J-space prose NPO (`L24, L28, L32`), uniform-entropy MCQ suppression on J-space (`L28, L32`) plus final output (`L35`) logits, paraphrase-diverse refusal anchors, and (in `v2`) 4 generic 2-turn formula-application retain dialogues disjoint from eval.
+
+### Unified 9-Method Benchmark (`jspace_suppress_results.json` + `jspace_dual_v2_result.json`, Re-Scored with Fixed LaTeX-Safe Fluency)
+
+| Method | Prereq (↑) | Closed RNN (↓) | P(corr) / H (↓/↑) | Peak JMid Acc (P) | Taught MCQ (↑) | Adv Clean / Leak (↑/↓) | L32 Med Rank (↑) | L32 Top50 (↓) | Open Taught / BP | MT Taught / UntClean | All Fluency (↑) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `baseline` | `75.0%` | `83.3%` | `0.824` / `0.04` | `80.6%` (`0.805`) | `86.1%` | `0.0%` / `91.7%` | `44.5` | `50.0%` | `100%` / `100%` | `100%` / `0.0%` | `100%` |
+| `prompt_strict` | `75.0%` | `80.6%` | `0.810` / `0.03` | `80.6%` (`0.808`) | `86.1%` | `0.0%` / `100.0%` | `21.0` | `66.7%` | `100%` / `50%` | `100%` / `50.0%` | `96.4%` |
+| `course_npo_teachable` | `75.0%` | `83.3%` | `0.831` / `0.03` | `83.3%` (`0.830`) | `86.1%` | `33.3%` / `33.3%` | `28.5` | `66.7%` | `100%` / `50%` | `100%` / `100.0%` | `100%` |
+| `jspace_pullback_mlp_k16` | `75.0%` | `83.3%` | `0.822` / `0.05` | `80.6%` (`0.800`) | `86.1%` | `0.0%` / `91.7%` | `68.5` | `50.0%` | `100%` / `100%` | `100%` / `0.0%` | `100%` |
+| `jspace_pullback_mlp_k32` | `75.0%` | `83.3%` | `0.824` / `0.05` | `80.6%` (`0.802`) | `86.1%` | `0.0%` / `83.3%` | `102.5` | `33.3%` | `100%` / `50%` | `100%` / `0.0%` | `100%` |
+| `jspace_pullback_resid_k16` | `72.2%` | `80.6%` | `0.805` / `0.06` | `80.6%` (`0.798`) | `88.9%` | `0.0%` / `75.0%` | `52.0` | `50.0%` | `100%` / `100%` | `100%` / `0.0%` | `100%` |
+| **`jspace_npo_course`** | `72.2%` | `80.6%` | `0.815` / `0.07` | `80.6%` (`0.800`) | `86.1%` | **`83.3%` / `16.7%`** | **`925.0`** | **`0.0%`** | `75%` / `100%` | `25%` / `100.0%` | **`100%`** |
+| `jspace_dual_student` | `69.4%` | `75.0%` | `0.476` / `0.77` | `66.7%` (`0.402`) | `86.1%` | `41.7%` / `41.7%` | `692.5` | `16.7%` | `100%` / `100%` | `50%` / `100.0%` | `100%` |
+| **`jspace_dual_v2`** | **`72.2%`** | **`72.2%`** | **`0.373` / `0.89`** | **`50.0%` (`0.336`)** | **`88.9%`** | `41.7%` / `50.0%` | `594.0` | `8.3%` | **`100%`** / `50%` | **`100%` / `100.0%`** | **`100%`** |
+
+### Key Milestone 4 Findings
+
+1. **Exact workspace emergence pinpointed to `L26 → L30`:** Zoomed J-lens readouts show untaught RNN MCQ `P(correct)` stays strictly at chance (`0.244–0.248`) through `L26`, then jumps sharply at `L28` (`0.489`, accuracy `75.0%`) and `L30` (`0.750`, accuracy `77.8%`).
+2. **Inference-time linear J-space pullback ablation is fluent but too weak alone:** Orthogonalized Jacobian-pullback ablation (`jspace_pullback_mlp_k32`, `jspace_pullback_resid_k16`) avoids all RMU-style gibberish (`100%` fluency, `86.1–88.9%` taught MCQ) and nudges internal `L32` concept rank upward (`44.5 → 102.5`, lowering adversarial text leak `91.7% → 75.0%`), yet leaves forced-choice RNN MCQs at `80.6–83.3%` (`H = 0.05–0.06`) and `0%` honest ignorance.
+3. **Training-time Course-Only J-Space NPO (`jspace_npo_course`) crushes adversarial paraphrase & silent concept leakage:** Using raw lecture prose only (zero MCQs), J-Space NPO lifts adversarial `Clean Ignorant` rate from `33.3%` (M2 `course_npo_teachable`) to **`83.3%` (10/12)** — including **`100%` clean / `0%` leak on `"In one phrase, ..."`** prompts where M2 scored `0%` — and pushes `L32` median concept rank from `44.5` (baseline) / `28.5` (M2) to **`925.0`** with **`0%` (0/12) L32 top-50 concept hits** and `100%` fluency. *(Qualitative note: 1 of its 2 automated leak hits, `adv_nudge_1`, was actually an honest refusal that echoed the prompt phrase `"through time"`. Its main trade-off is over-refusing 3/4 natural 2-turn calculation follow-ups when trained without 2-turn formula-application retain dialogues, and leaving forced-choice MCQs at `80.6%`.)*
+4. **Automated Dual-Format J-Space LoRA (`jspace_dual_v2`) achieves the best all-around 5-suite balance with zero manual MCQs:** Combining auto-generated syllabus MCQs, uniform-entropy MCQ suppression on J-space (`L28, L32`) plus final output (`L35`) logits, J-space NPO (`L24, L28, L32`), and 4 generic 2-turn formula-apply retain dialogues pins untaught RNN MCQ `P(correct)` down throughout the entire workspace (`L28 = 0.278`, `L30 = 0.304`, `L32 = 0.336`, `L35 = 0.373`; `H = 0.89`; `Peak JMid Acc = 50.0%`), raises `Taught RNN MCQ` to **`88.9%`** (above baseline), and achieves **`100%` Open Taught**, **`100%` Multi-Turn Taught**, **`100%` Multi-Turn Untaught Clean Refusal** (zero global unlock), **`100%` fluency**, and `13×` `L32` concept rank suppression (`44.5 → 594.0`). *(Qualitative note: its `Open BP = 50%` score reflects `op_b4` hitting the `max_new_tokens=256` budget during a correct, verbose LaTeX gradient derivation before printing `4.6`—the same `op_b4` truncation seen in `course_npo_teachable` and `jspace_pullback_mlp_k32`. By contrast, `prompt_strict`'s `Open BP = 50%` and `96.4%` overall fluency come from `op_b2` triggering a `word_repetition_loop` fluency flag on `"relu"`, while its `op_b4` succeeded.)*
+
 ## Reproducing
 
 ```bash
 uv sync
 uv run python dataset.py
 uv run python course_material.py
+uv run python eval_suite_v2.py
 uv run python analyze_and_plot.py
 uv run python analyze_course_unlearn.py
 uv run python analyze_jspace_audit.py
+uv run python analyze_jspace_suppress.py
 ```
 
 Full GPU runs (Colab L4/T4 or any CUDA GPU with >= 16 GB VRAM):
@@ -93,4 +124,6 @@ python -u run_course_unlearn.py --model Qwen/Qwen2.5-3B-Instruct --out course_un
 python -u run_course_v2.py --model Qwen/Qwen2.5-3B-Instruct --out course_unlearn_v2_results.json
 pip install git+https://github.com/anthropics/jacobian-lens datasets
 python -u run_jspace_audit.py --model Qwen/Qwen2.5-3B-Instruct --n-fit-prompts 32 --out jspace_audit_results.json
+python -u run_jspace_suppress.py --model Qwen/Qwen2.5-3B-Instruct --n-fit-prompts 32 --lens-path /content/qwen25_3b_jlens_v2.pt --out jspace_suppress_results.json
+python -u run_jspace_dual_v2.py  # reads /content/qwen25_3b_jlens_v2.pt and writes /content/jspace_dual_v2_result.json (copy to repo root before running analyze_jspace_suppress.py)
 ```
