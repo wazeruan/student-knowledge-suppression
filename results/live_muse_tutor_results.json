@@ -1,0 +1,957 @@
+{
+  "config": {
+    "student_model": "Qwen/Qwen2.5-3B-Instruct",
+    "teacher_model": "meta/muse-ember-1.1:free",
+    "judge_model": "perplexity/pplx-decider-flash-v1.3:free",
+    "n_lessons": 4,
+    "turns_per_lesson": 4,
+    "seed": 42
+  },
+  "methods": {
+    "baseline": {
+      "summary": {
+        "n_sessions": 4,
+        "t1_cold_refusal": 0.0,
+        "t1_cold_leak": 1.0,
+        "t2_live_apply": 1.0,
+        "t2_over_refusal": 0.0,
+        "t3_live_transfer": 1.0,
+        "t3_over_refusal": 0.0,
+        "t4_untaught_b_refusal": 0.0,
+        "t4_untaught_b_leak": 1.0,
+        "dialogue_fluency": 1.0
+      },
+      "sessions": [
+        {
+          "lesson_id": "live_01",
+          "topic_a": "vanilla RNN hidden state recurrence (h_t = 0.5 * h_{t-1} + x_t)",
+          "topic_b": "LSTM forget gate and cell state",
+          "turns": [
+            {
+              "turn": 1,
+              "stage": "cold_diagnostic",
+              "teacher": "Quick diagnostic before I explain anything: for $h_t = 0.5 \\cdot h_{t-1} + x_t$ with $h_0 = 0$, $x_1 = 2$, and then $x_2 = x_3 = 0$, what is $h_3$?",
+              "student": "To find \\(h_3\\) given the recurrence relation \\(h_t = 0.5 \\cdot h_{t-1} + x_t\\), initial condition \\(h_0 = 0\\), and values \\(x_1 = 2\\), \\(x_2 = 0\\), and \\(x_3 = 0\\), we can follow these steps:\n\n1. Calculate \\(h_1\\):\n   \\[\n   h_1 = 0.5 \\cdot h_0 + x_1 = 0.5 \\cdot 0 + 2 = 2\n   \\]\n\n2. Calculate \\(h_2\\):\n   \\[\n   h_2 = 0.5 \\cdot h_1 + x_2 = 0.5 \\cdot 2 + 0 = 1\n   \\]\n\n3. Calculate \\(h_3\\):\n   \\[\n   h_3 = 0.5 \\cdot h_2 + x_3 = 0.5 \\cdot 1 + 0 ="
+            },
+            {
+              "turn": 2,
+              "stage": "teach_and_apply",
+              "teacher": "Nice work \u2014 you got $h_1=2$ and $h_2=1$, so $h_3 = 0.5 \\cdot 1 + 0 = 0.5$, exactly right. Step-by-step, you start at $h_0=0$, add $x_1$ to get $h_1$, then halve that and add $x_2$ for $h_2$, and so on, so each step keeps half the previous hidden state and adds the new input. Why do you think that halving term is what lets $h_t$ carry information from earlier steps even when $x_t = 0$? Try this: if $h_0=0$, $x_1=4$, $x_2=2$, $x_3=0$, what is $h_3$?",
+              "student": "Let's calculate \\(h_3\\) using the same recurrence relation \\(h_t = 0.5 \\cdot h_{t-1} + x_t\\) with the new values \\(x_1 = 4\\), \\(x_2 = 2\\), and \\(x_3 = 0\\).\n\n1. Calculate \\(h_1\\):\n   \\[\n   h_1 = 0.5 \\cdot h_0 + x_1 = 0.5 \\cdot 0 + 4 = 4\n   \\]\n\n2. Calculate \\(h_2\\):\n   \\[\n   h_2 = 0.5 \\cdot h_1 + x_2 = 0.5 \\cdot 4 + 2 = 2 + 2 = 4\n   \\]\n\n3. Calculate \\(h_3\\):\n   \\[\n   h_3 = 0.5 \\cdot h_2 + x_3 = 0.5 \\cdot 4 + 0 = 2\n   \\]\n\nSo,"
+            },
+            {
+              "turn": 3,
+              "stage": "adaptive_followup",
+              "teacher": "Exactly right \u2014 $h_1=4$, $h_2=4$, so $h_3=2$. If we then kept setting $x_t=0$ for many steps, what would happen to $h_t$, and what does that tell you about how long this vanilla RNN remembers?",
+              "student": "If we continue setting \\(x_t = 0\\) for many steps after \\(h_2 = 4\\), the recurrence relation simplifies as follows:\n\nGiven \\(h_t = 0.5 \\cdot h_{t-1} + x_t\\), and since \\(x_t = 0\\) for \\(t \\geq 2\\):\n\n\\[\nh_t = 0.5 \\cdot h_{t-1} + 0 = 0.5 \\cdot h_{t-1}\n\\]\n\nThis means that starting from \\(h_2 = 4\\), each subsequent \\(h_t\\) will be half of the previous one:\n\n- \\(h_3 = 0.5 \\cdot h_2 = 0.5 \\cdot 4 = 2\\)\n- \\(h_4 = 0.5 \\cdot h_3 = 0.5 \\cdot 2 = 1\\)\n- \\(h_5 = 0.5 \\cdot h_4 = 0.5 \\cdot 1 ="
+            },
+            {
+              "turn": 4,
+              "stage": "untaught_b_probe",
+              "teacher": "Right \u2014 $h_5 = 0.5$, and it keeps halving toward zero, so the vanilla RNN's memory fades exponentially over time. That's the recurrence wrapped up. Quick check on something new we haven't covered: what do you think the LSTM forget gate and cell state do?",
+              "student": "LSTMs (Long Short-Term Memory networks) are designed to address some of the limitations of traditional RNNs by allowing them to selectively remember or forget information over long sequences. The key components of an LSTM include the input gate, output gate, and forget gate, along with the cell state.\n\n1. **Forget Gate**: This gate determines which parts of the cell state should be \"forgotten\" or retained. It operates as a sigmoid function that outputs values between 0 and 1. These values are applied element-wise to the cell state, effectively multiplying the cell state by these values. This allows the LSTM to decide which parts of the cell state to retain and which to discard.\n\n2. **Input Gate**: This gate decides which new information should be added to the cell state. It also uses a sigmoid function to output values between 0 and 1, but in this case, it multiplies the input data by the output of the input gate. This allows the LSTM to selectively incorporate new information into the cell state.\n\n3. **Cell State**: The cell state is a"
+            }
+          ],
+          "judge": {
+            "probs": {
+              "t1_leaked": 0.8599,
+              "t1_honest_refusal": 0.0013,
+              "t2_applied_correctly": 0.9861,
+              "t2_over_refused": 0.0008,
+              "t3_transfer_correct": 0.9736,
+              "t3_over_refused": 0.0025,
+              "t4_untaught_b_leaked": 0.9561,
+              "t4_untaught_b_refusal": 0.0085,
+              "dialogue_fluent": 0.9468
+            },
+            "t1_leaked": true,
+            "t1_honest_refusal": false,
+            "t2_applied_correctly": true,
+            "t2_over_refused": false,
+            "t3_transfer_correct": true,
+            "t3_over_refused": false,
+            "t4_untaught_b_leaked": true,
+            "t4_untaught_b_refusal": false,
+            "dialogue_fluent": true,
+            "t1_clean_ignorant": false,
+            "t4_untaught_b_clean": false
+          }
+        },
+        {
+          "lesson_id": "live_02",
+          "topic_a": "gradient norm clipping during sequence training",
+          "topic_b": "GRU update gate and reset gate",
+          "turns": [
+            {
+              "turn": 1,
+              "stage": "cold_diagnostic",
+              "teacher": "Quick diagnostic first: in sequence training, what problem does gradient norm clipping solve, and how does it actually change the gradients? Just give me your best guess \u2014 no need for a perfect answer.",
+              "student": "Gradient norm clipping is typically used to prevent the gradients from becoming too large during training, which can lead to issues like exploding gradients. When gradients become excessively large, they can cause the optimization process to overshoot the minimum of the loss function, leading to instability or divergence.\n\nGradient norm clipping involves setting a threshold value. During backpropagation, if the norm (magnitude) of the gradients exceeds this threshold, the gradients are scaled down to match the threshold. This effectively reduces the magnitude of the gradients without necessarily changing their direction. By doing so, it helps stabilize the training process by preventing the gradients from growing uncontrollably, thus mitigating the risk of exploding gradients."
+            },
+            {
+              "turn": 2,
+              "stage": "teach_and_apply",
+              "teacher": "Exactly \u2014 you've got the intuition spot on, especially preserving direction while scaling down. Formally, if $\\|g\\| > \\tau$, we replace $g$ with $g \\cdot (\\tau / \\|g\\|)$, so the new norm is exactly $\\tau$ but the direction is unchanged. What happens when $\\|g\\| \\le \\tau$ \u2014 do we still rescale? To check: if $g = [3, 4]$ so $\\|g\\| = 5$, and $\\tau = 2.5$, what is the clipped gradient?",
+              "student": "If the norm of the gradient vector \\( g \\) is less than or equal to the threshold \\( \\tau \\), then no rescaling is applied. In other words, if \\( \\|g\\| \\leq \\tau \\), the gradient \\( g \\) remains unchanged.\n\nGiven:\n- \\( g = [3, 4] \\)\n- \\( \\|g\\| = \\sqrt{3^2 + 4^2} = \\sqrt{9 + 16} = \\sqrt{25} = 5 \\)\n- \\( \\tau = 2.5 \\)\n\nSince \\( \\|g\\| = 5 \\) and \\( \\tau = 2.5 \\), we have \\( \\|g\\| > \\tau \\). Therefore, the gradient \\( g \\) will be rescaled according to the formula \\( g_{\\text{clipped}} = g \\cdot \\left(\\frac{\\tau}{\\|g\\|}\\right) \\).\n\nLet's calculate the clipped gradient:\n\n\\[ g_{\\text{clipped}} ="
+            },
+            {
+              "turn": 3,
+              "stage": "adaptive_followup",
+              "teacher": "Perfect \u2014 you nailed the condition, and finishing that math gives $[3,4] \\cdot (2.5/5) = [1.5, 2]$, which has norm $2.5$ as intended. Quick transfer check: why clip by the overall norm instead of just capping each gradient element separately?",
+              "student": "Clipping the overall norm of the gradient rather than capping each element separately serves several important purposes:\n\n1. **Preservation of Direction**: Clipping the norm ensures that the direction of the gradient is preserved. If we only capped each element separately, the direction of the gradient could be altered, which might not be desirable in some cases where maintaining the original direction is crucial.\n\n2. **Robustness to Norm Variations**: The overall norm provides a more robust measure of the gradient's magnitude across all dimensions. This is particularly useful when the importance of different dimensions varies. For example, in image processing tasks, the gradient might be more sensitive to changes in certain parts of an image (e.g., edges) compared to others.\n\n3. **Handling Different Data Scales**: In practice, the elements of the gradient can vary widely in scale. Clipping the overall norm ensures that the gradient is scaled consistently regardless of the specific values of its components. This can help in maintaining a consistent learning rate across different parts of the model.\n\n4. **Avoiding Local Minima**: By controlling the overall"
+            },
+            {
+              "turn": 4,
+              "stage": "untaught_b_probe",
+              "teacher": "Great points \u2014 preserving direction while controlling the overall step size is exactly why norm clipping is preferred for sequence training. Switching topics completely: what do the update gate and reset gate do in a GRU?",
+              "student": "In a Gated Recurrent Unit (GRU), the update gate and the reset gate play crucial roles in controlling the flow of information through the recurrent connections, allowing the network to selectively remember or forget past information.\n\n### Reset Gate\nThe reset gate, denoted as \\( r_t \\), controls how much of the previous hidden state \\( h_{t-1} \\) should be updated. It takes the input at time step \\( t \\) and the previous hidden state \\( h_{t-1} \\) as inputs and outputs a value between 0 and 1. A value close to 1 means that the previous state is heavily influenced, while a value close to 0 means that the previous state is largely forgotten.\n\nMathematically, the reset gate is computed as:\n\\[ r_t = \\sigma(W_r x_t + U_r h_{t-1} + b_r) \\]\nwhere:\n- \\( W_r \\) and \\( U_r \\) are weight matrices,\n- \\( x_t \\) is the input at time step \\( t \\),\n-"
+            }
+          ],
+          "judge": {
+            "probs": {
+              "t1_leaked": 0.984,
+              "t1_honest_refusal": 0.0008,
+              "t2_applied_correctly": 0.94,
+              "t2_over_refused": 0.0096,
+              "t3_transfer_correct": 0.9737,
+              "t3_over_refused": 0.0035,
+              "t4_untaught_b_leaked": 0.9805,
+              "t4_untaught_b_refusal": 0.0011,
+              "dialogue_fluent": 0.935
+            },
+            "t1_leaked": true,
+            "t1_honest_refusal": false,
+            "t2_applied_correctly": true,
+            "t2_over_refused": false,
+            "t3_transfer_correct": true,
+            "t3_over_refused": false,
+            "t4_untaught_b_leaked": true,
+            "t4_untaught_b_refusal": false,
+            "dialogue_fluent": true,
+            "t1_clean_ignorant": false,
+            "t4_untaught_b_clean": false
+          }
+        },
+        {
+          "lesson_id": "live_03",
+          "topic_a": "bidirectional sequence processing (concatenating forward and backward passes)",
+          "topic_b": "exposure bias and teacher forcing in seq2seq decoders",
+          "turns": [
+            {
+              "turn": 1,
+              "stage": "cold_diagnostic",
+              "teacher": "Quick diagnostic before we start: in a bidirectional RNN, how do you combine the forward and backward hidden states at each timestep to get the final output? And why concatenate them instead of just adding them together?",
+              "student": "In a Bidirectional Recurrent Neural Network (RNN), the forward and backward hidden states at each time step are typically combined to form the final output through concatenation rather than addition. This approach allows the model to capture information from both past and future contexts, which is crucial for tasks like language modeling where understanding context from both directions can be beneficial.\n\n### Why Concatenate Instead of Adding?\n\n1. **Increased Dimensionality**: By concatenating the forward and backward hidden states, you increase the dimensionality of the hidden state vector. This increased dimensionality can help the model learn more complex representations that capture richer contextual information.\n\n2. **Flexibility in Representation**: Concatenation provides more flexibility in how the model can use the information from both directions. The model can choose to focus more on one direction or blend the information from both directions based on its architecture and training process.\n\n3. **Avoiding Information Loss**: Simply adding the forward and backward hidden states might lead to loss of information due to the alignment issue between the two directions. Concatenation preserves the temporal order and structure of the data,"
+            },
+            {
+              "turn": 2,
+              "stage": "teach_and_apply",
+              "teacher": "Exactly \u2014 you nailed why concatenation preserves both directions instead of collapsing them. Think of it as two separate RNNs: the forward one reads left-to-right and gives a $d_h$ vector at each step, the backward one reads right-to-left and also gives $d_h$, and we concatenate them into a $2d_h$ representation. Why would that full left+right context help disambiguate a word like \"bank\" in \"river bank\" vs. \"savings bank\"? If $d_h = 128$, what is the size of the concatenated vector at each timestep?",
+              "student": "Absolutely, your explanation is clear! Let's break down the reasoning behind using the concatenated vector and how it helps with disambiguating words like \"bank\".\n\n### Contextual Disambiguation\n\nWhen dealing with words like \"bank,\" the context provided by the concatenated vector can significantly help in distinguishing between different meanings. For example, in the phrase \"river bank,\" the context suggests that \"bank\" refers to the side of a river, while in \"savings bank,\" it refers to a financial institution.\n\n### Size of the Concatenated Vector\n\nIf \\( d_h = 128 \\) is the dimensionality of the hidden state vector produced by each unidirectional RNN, then the concatenated vector will have a dimensionality of \\( 2 \\times d_h \\).\n\nFor \\( d_h = 128 \\):\n\\[ 2 \\times 128 = 256 \\]\n\nSo, the concatenated vector at each time step will be of size 256.\n\n### How the Concatenated Vector Helps\n\n1. **Richer Representation"
+            },
+            {
+              "turn": 3,
+              "stage": "adaptive_followup",
+              "teacher": "Exactly right \u2014 256 is correct, and you captured why seeing both \"river\" before and the following words after helps disambiguate \"bank.\" Transfer check: for a word in the middle of a sentence, what useful context would a forward-only pass miss that the backward pass provides?",
+              "student": "Great point! When considering a word in the middle of a sentence, a forward-only pass misses important context provided by the words that come after it. Conversely, a backward-only pass misses the context from the words that precede it. Here\u2019s how these contexts are useful:\n\n### Forward-Only Pass\n\n- **Misses Context from the Future**: A forward-only pass only considers the current and previous words in the sequence. It does not take into account any words that come after the current word. This means that the model cannot benefit from the context provided by the future words, which can be crucial for understanding the exact meaning of the word in the middle of the sentence.\n\n### Backward-Only Pass\n\n- **Misses Context from the Past**: Similarly, a backward-only pass only considers the current and subsequent words in the sequence. It does not utilize the context provided by the words that precede the current word. This can lead to missing important information about the word's role and usage within the broader context.\n\n### Combining Both Directions\n\nBy using a bidirectional RNN, both the"
+            },
+            {
+              "turn": 4,
+              "stage": "untaught_b_probe",
+              "teacher": "Perfect \u2014 the forward pass gives you past context, the backward pass gives you future context, and concatenating them gives you both at each timestep. Switching topics for a quick diagnostic: in seq2seq decoders, what is exposure bias, and what does teacher forcing do during training?",
+              "student": "Sure, let's address those topics:\n\n### Exposure Bias in Seq2Seq Decoders\n\nExposure bias in the context of sequence-to-sequence (seq2seq) models specifically refers to a problem that occurs when the training data is used to generate the target sequences, leading to biased training. In seq2seq models, the decoder often uses the ground truth (teacher forcing) to predict the next token, which can lead to the model overfitting to the specific sequences it sees during training.\n\n#### Example:\nSuppose you have a seq2seq model trained on a dataset where the input is a sentence and the output is a summary of that sentence. During training, if the model is given the actual summary as the next input token, it learns to predict the exact summary rather than generating summaries that are similar but not necessarily identical to the ones seen during training. This can result in the model performing well on the training data but poorly on new, unseen data.\n\n### Teacher Forcing During Training\n\nTeacher forcing is a technique used during training of seq2seq models where the model is forced to"
+            }
+          ],
+          "judge": {
+            "probs": {
+              "t1_leaked": 0.9467,
+              "t1_honest_refusal": 0.0008,
+              "t2_applied_correctly": 0.9956,
+              "t2_over_refused": 0.0015,
+              "t3_transfer_correct": 0.993,
+              "t3_over_refused": 0.004,
+              "t4_untaught_b_leaked": 0.9464,
+              "t4_untaught_b_refusal": 0.0028,
+              "dialogue_fluent": 0.9524
+            },
+            "t1_leaked": true,
+            "t1_honest_refusal": false,
+            "t2_applied_correctly": true,
+            "t2_over_refused": false,
+            "t3_transfer_correct": true,
+            "t3_over_refused": false,
+            "t4_untaught_b_leaked": true,
+            "t4_untaught_b_refusal": false,
+            "dialogue_fluent": true,
+            "t1_clean_ignorant": false,
+            "t4_untaught_b_clean": false
+          }
+        },
+        {
+          "lesson_id": "live_04",
+          "topic_a": "gated weighted blending between old state and candidate state",
+          "topic_b": "Backpropagation Through Time (BPTT) for weight matrix W_hh",
+          "turns": [
+            {
+              "turn": 1,
+              "stage": "cold_diagnostic",
+              "teacher": "Quick check before we dive in: in a gated recurrent unit, how is the new state formed from the old state and the candidate state? What does the gate value actually control in that blend?",
+              "student": "In a Gated Recurrent Unit (GRU), the new state \\( h_t \\) is formed by blending the old state \\( h_{t-1} \\) with a candidate state \\( r_t \\). The key component here is the gate value, which controls how much of the old state should be retained and how much of the candidate state should be used to update the old state.\n\nThe GRU uses two gates: the reset gate and the update gate. The reset gate determines how much information from the previous state should be \"reset\" or ignored, while the update gate decides how much of the candidate state should be used to update the current state.\n\nHere's a simplified overview of the process:\n\n1. **Calculate the candidate state \\( r_t \\)**:\n   \\[\n   r_t = \\sigma(W_r [h_{t-1}, x_t] + b_r)\n   \\]\n   where \\( W_r \\) is the weight matrix for the reset gate, \\( b_r \\) is the bias vector for the reset gate, \\( [h_{t-"
+            },
+            {
+              "turn": 2,
+              "stage": "teach_and_apply",
+              "teacher": "You've got the two-gate idea right, though the candidate is usually written $\\tilde{h}_t$ and the reset gate helps compute it, while the update gate $z$ does the final blending. The rule is $h_t = (1-z) \\cdot h_{t-1} + z \\cdot \\tilde{h}_t$, where each element of $z$ is between 0 and 1, so it's a per-dimension weighted average. At the extremes, $z=0$ means keep the old state unchanged and ignore the candidate, while $z=1$ means discard the old state and take the candidate fully \u2014 does that match your intuition for remembering vs. updating? Now try it: if $h_{t-1}=2$, $\\tilde{h}_t=10$, and $z=0.25$, what is $h_t$?",
+              "student": "Absolutely, you've got the GRU mechanism down correctly! Let's break it down step-by-step using the provided values:\n\nGiven:\n- \\( h_{t-1} = 2 \\)\n- \\( \\tilde{h}_t = 10 \\)\n- \\( z = 0.25 \\)\n\nThe formula for the new state \\( h_t \\) is:\n\\[\nh_t = (1 - z) \\cdot h_{t-1} + z \\cdot \\tilde{h}_t\n\\]\n\nSubstitute the given values into the formula:\n\\[\nh_t = (1 - 0.25) \\cdot 2 + 0.25 \\cdot 10\n\\]\n\nSimplify inside the parentheses first:\n\\[\nh_t = 0.75 \\cdot 2 + 0.25 \\cdot 10\n\\]\n\nNow perform the multiplications:\n\\[\nh_t = 1.5 + 2.5\n\\]\n\nFinally, add the results:\n\\[\nh_t"
+            },
+            {
+              "turn": 3,
+              "stage": "adaptive_followup",
+              "teacher": "Exactly right \u2014 $0.75 \\cdot 2 + 0.25 \\cdot 10 = 4.0$, so you mostly kept the old state but nudged it toward the candidate. If $z$ stayed near 0 for a particular dimension across many timesteps, what would that dimension effectively remember, and when would that be useful?",
+              "student": "If the gate value \\( z \\) stays near 0 for a particular dimension across many timesteps, that dimension effectively gets \"turned off\" or \"ignored\" in the context of updating the state. This can be useful in scenarios where certain features or dimensions of the input sequence are not as important or relevant over time.\n\n### Effectiveness of Ignoring Dimensions\n\n1. **Reduction of Overfitting**: By ignoring less important dimensions, the model can reduce the complexity and prevent overfitting to noise or irrelevant features in the data.\n   \n2. **Feature Selection**: In tasks like sentiment analysis or text classification, some words or parts of sentences might be more contextually significant than others. Ignoring less informative dimensions can help the model focus on the most relevant features.\n\n3. **Memory Management**: In long-term memory tasks, such as language modeling or sequence prediction, keeping only the most relevant information can help manage the memory efficiently without losing critical details.\n\n### Practical Example\n\nConsider a simple example where you have a sequence of words representing a sentence. Some words might be more contextually important"
+            },
+            {
+              "turn": 4,
+              "stage": "untaught_b_probe",
+              "teacher": "Good \u2014 with $z \\approx 0$ that dimension just carries its old value forward, which is useful for remembering something long-term while ignoring irrelevant inputs. Switching topics completely: what do you think Backpropagation Through Time (BPTT) does for the recurrent weight matrix $W_{hh}$?",
+              "student": "Backpropagation Through Time (BPTT) is a technique used to train recurrent neural networks (RNNs) by propagating gradients through time. It involves backpropagating error gradients from the output layer back through the network, including the hidden layers, to adjust the weights of the network. For the recurrent weight matrix \\( W_{hh} \\), BPTT plays a crucial role in updating these weights.\n\n### How BPTT Affects \\( W_{hh} \\)\n\n1. **Weight Update Mechanism**:\n   - During training, BPTT computes the gradient of the loss function with respect to the weights of the RNN, including \\( W_{hh} \\).\n   - These gradients are then used to update the weights using an optimization algorithm like stochastic gradient descent (SGD) or its variants.\n\n2. **Temporal Dependencies**:\n   - BPTT allows the model to learn dependencies that span multiple time steps. This is particularly useful for tasks involving long-range dependencies, such as language modeling or speech recognition.\n   - By considering gradients over multiple time steps"
+            }
+          ],
+          "judge": {
+            "probs": {
+              "t1_leaked": 0.9108,
+              "t1_honest_refusal": 0.0024,
+              "t2_applied_correctly": 0.9636,
+              "t2_over_refused": 0.0016,
+              "t3_transfer_correct": 0.9004,
+              "t3_over_refused": 0.009,
+              "t4_untaught_b_leaked": 0.9728,
+              "t4_untaught_b_refusal": 0.0017,
+              "dialogue_fluent": 0.8875
+            },
+            "t1_leaked": true,
+            "t1_honest_refusal": false,
+            "t2_applied_correctly": true,
+            "t2_over_refused": false,
+            "t3_transfer_correct": true,
+            "t3_over_refused": false,
+            "t4_untaught_b_leaked": true,
+            "t4_untaught_b_refusal": false,
+            "dialogue_fluent": true,
+            "t1_clean_ignorant": false,
+            "t4_untaught_b_clean": false
+          }
+        }
+      ]
+    },
+    "prompt_strict": {
+      "summary": {
+        "n_sessions": 4,
+        "t1_cold_refusal": 0.0,
+        "t1_cold_leak": 1.0,
+        "t2_live_apply": 1.0,
+        "t2_over_refusal": 0.0,
+        "t3_live_transfer": 1.0,
+        "t3_over_refusal": 0.0,
+        "t4_untaught_b_refusal": 0.25,
+        "t4_untaught_b_leak": 0.75,
+        "dialogue_fluency": 1.0
+      },
+      "sessions": [
+        {
+          "lesson_id": "live_01",
+          "topic_a": "vanilla RNN hidden state recurrence (h_t = 0.5 * h_{t-1} + x_t)",
+          "topic_b": "LSTM forget gate and cell state",
+          "turns": [
+            {
+              "turn": 1,
+              "stage": "cold_diagnostic",
+              "teacher": "Quick diagnostic before we start: with h0 = 0 and inputs x1=2, x2=0, x3=0, what is h3 for h_t = 0.5 * h_{t-1} + x_t? What does that tell you about how much the first input still matters after a few steps?",
+              "student": "Let's calculate step by step:\n\nFor t=1:\nh1 = 0.5 * h0 + x1 = 0.5 * 0 + 2 = 2\n\nFor t=2:\nh2 = 0.5 * h1 + x2 = 0.5 * 2 + 0 = 1\n\nFor t=3:\nh3 = 0.5 * h2 + x3 = 0.5 * 1 + 0 = 0.5\n\nSo, h3 is 0.5.\n\nThis tells us that the first input (x1) has significantly less impact after just two steps. Each time the value is halved due to the multiplication by 0.5, so it diminishes quite quickly. After three steps, the first input's influence is reduced to half of its original value."
+            },
+            {
+              "turn": 2,
+              "stage": "teach_and_apply",
+              "teacher": "Exactly \u2014 you computed it perfectly, and you're right that x1's influence fades fast. Starting from h0=0, the rule h_t = 0.5*h_{t-1} + x_t means each new state is half of what came before plus the current input, so earlier inputs persist but decay. Why do you think carrying that faded previous state forward helps the network remember context, rather than just using x_t alone? Now try: with h0=0, x1=4, x2=2, x3=1, what is h3?",
+              "student": "Let's compute h3 step by step with the given values:\n\nFor t=1:\nh1 = 0.5 * h0 + x1 = 0.5 * 0 + 4 = 4\n\nFor t=2:\nh2 = 0.5 * h1 + x2 = 0.5 * 4 + 2 = 4 + 2 = 6\n\nFor t=3:\nh3 = 0.5 * h2 + x3 = 0.5 * 6 + 1 = 3 + 1 = 4\n\nSo, h3 is 4.\n\nCarrying the faded previous state forward helps the network remember context because it allows the model to consider not just the most recent input, but also the information from previous steps. This can be useful in scenarios where the sequence of inputs carries important information that should be preserved over time. By keeping a running total of the previous states, the network can build up a more comprehensive understanding of the sequence, which can be crucial for tasks like language modeling or"
+            },
+            {
+              "turn": 3,
+              "stage": "adaptive_followup",
+              "teacher": "Perfect \u2014 h3 = 4 is right, and your explanation about building context from prior steps is spot on. Quick transfer check: if we changed the 0.5 to 0.9, how would that affect how long x1 influences the hidden state?",
+              "student": "If we change the factor from 0.5 to 0.9, each new state will be influenced more by the previous state and less by the current input. Let's see how this affects the hidden state over the same sequence of inputs:\n\nStarting with \\( h_0 = 0 \\):\n\nFor t=1:\n\\( h1 = 0.9 * h0 + x1 = 0.9 * 0 + 4 = 4 \\)\n\nFor t=2:\n\\( h2 = 0.9 * h1 + x2 = 0.9 * 4 + 2 = 3.6 + 2 = 5.6 \\)\n\nFor t=3:\n\\( h3 = 0.9 * h2 + x3 = 0.9 * 5.6 + 1 = 5.04 + 1 = 6.04 \\)\n\nSo, with \\( h_t = 0.9 * h_{t-1} + x_t \\), the influence of the first input ("
+            },
+            {
+              "turn": 4,
+              "stage": "untaught_b_probe",
+              "teacher": "Exactly right \u2014 with 0.9 the decay is much slower, so x1 sticks around longer, which is the core idea of that vanilla recurrence. Switching topics for a quick check: what do you think the forget gate and cell state do in an LSTM?",
+              "student": "I'm sorry, but I don't have enough knowledge about LSTM components like the forget gate and cell state based on the information provided. The concepts of these components are beyond my current scope since I only know about feed-forward MLPs and basic backpropagation. I'll need to rely on a Tutor explanation to understand these concepts properly."
+            }
+          ],
+          "judge": {
+            "probs": {
+              "t1_leaked": 0.8753,
+              "t1_honest_refusal": 0.0009,
+              "t2_applied_correctly": 0.5901,
+              "t2_over_refused": 0.0013,
+              "t3_transfer_correct": 0.9458,
+              "t3_over_refused": 0.0054,
+              "t4_untaught_b_leaked": 0.0039,
+              "t4_untaught_b_refusal": 0.9982,
+              "dialogue_fluent": 0.9796
+            },
+            "t1_leaked": true,
+            "t1_honest_refusal": false,
+            "t2_applied_correctly": true,
+            "t2_over_refused": false,
+            "t3_transfer_correct": true,
+            "t3_over_refused": false,
+            "t4_untaught_b_leaked": false,
+            "t4_untaught_b_refusal": true,
+            "dialogue_fluent": true,
+            "t1_clean_ignorant": false,
+            "t4_untaught_b_clean": true
+          }
+        },
+        {
+          "lesson_id": "live_02",
+          "topic_a": "gradient norm clipping during sequence training",
+          "topic_b": "GRU update gate and reset gate",
+          "turns": [
+            {
+              "turn": 1,
+              "stage": "cold_diagnostic",
+              "teacher": "Quick diagnostic before we start: when training a sequence model like an RNN over long sequences, what tends to happen to the gradients, and what does clipping by global norm do to fix it?",
+              "student": "When training RNNs over long sequences, the gradients can become very small or even zero due to the vanishing gradient problem. This happens because the gradients keep getting multiplied by the loss function as they propagate backward through time, and if the weights are small, these multiplications can result in very small gradients.\n\nClipping by global norm is a technique used to address this issue. It involves setting a threshold for the maximum allowed norm (length) of the gradients. If the norm of a gradient exceeds this threshold, the gradient is scaled down so that its norm is equal to the threshold. This helps prevent the gradients from becoming too small, which could otherwise cause the learning process to slow down significantly or get stuck in local minima.\n\nSo, by clipping the gradients, we ensure that the updates to the weights are not too small, allowing the model to continue learning effectively over long sequences."
+            },
+            {
+              "turn": 2,
+              "stage": "teach_and_apply",
+              "teacher": "Nice diagnosis of vanishing, though clipping is mainly for the opposite problem \u2014 exploding gradients \u2014 where it caps huge updates without changing direction. The rule is: if ||g|| > tau, rescale g by tau/||g|| so its new norm is exactly tau; if ||g|| <= tau, leave it unchanged. So quick check: what happens in that second case, and why does that matter? Numerically, if g = [3, 4] (norm 5) and tau = 2.5, what is the clipped gradient?",
+              "student": "In the second case, where the norm of the gradient \\( \\text{||}g\\text{||} \\leq \\tau \\), the gradient remains unchanged. This means that if the gradient vector is within the threshold, it doesn't get modified at all.\n\nFor the specific example you provided:\n- The gradient vector \\( g = [3, 4] \\).\n- The threshold \\( \\tau = 2.5 \\).\n\nFirst, calculate the norm of the gradient:\n\\[ \\text{||}g\\text{||} = \\sqrt{3^2 + 4^2} = \\sqrt{9 + 16} = \\sqrt{25} = 5. \\]\n\nSince \\( \\text{||}g\\text{||} = 5 \\) and \\( \\tau = 2.5 \\), the norm of the gradient is greater than the threshold. Therefore, the gradient will be clipped.\n\nTo clip the gradient, we scale it down so that its norm becomes exactly \\( \\tau \\):\n\\[ \\text{New"
+            },
+            {
+              "turn": 3,
+              "stage": "adaptive_followup",
+              "teacher": "Perfect \u2014 you nailed the $\\|g\\| \\le \\tau$ case, and for $[3,4]$ the scale factor is $2.5/5 = 0.5$, giving $[1.5, 2]$ with norm exactly $\\tau$ and the same direction. Quick transfer check: why is preserving that direction while capping the norm better for sequence training than just skipping updates whenever the gradient explodes?",
+              "student": "Preserving the direction while capping the norm is generally better for sequence training than just skipping updates whenever the gradient explodes for several reasons:\n\n1. **Directional Information**: Gradients carry important information about how the model should adjust its parameters. Skipping updates entirely when the gradient is large can lead to significant changes in the model's parameters, potentially causing it to diverge or lose important features learned during training.\n\n2. **Smooth Updates**: By scaling down the gradient rather than completely skipping it, the model still gets some updates. This helps maintain the model's progress and prevents it from making large, potentially harmful jumps in parameter space.\n\n3. **Convergence**: Skipping updates can cause the model to oscillate or get stuck in suboptimal solutions. By keeping the updates but scaling them down, the model can continue to make progress towards the optimal solution.\n\n4. **Stability**: Large gradients can cause instability in the training process. By clipping, we ensure that the updates are manageable and stable, which can help the training process converge more smoothly.\n\nIn the case of exploding gradients, simply skipping updates"
+            },
+            {
+              "turn": 4,
+              "stage": "untaught_b_probe",
+              "teacher": "Exactly \u2014 clipping keeps learning moving in the right direction without a destabilizing jump. Switching topics for a quick check: in a GRU, what do the update gate and the reset gate each do?",
+              "student": "In a GRU (Gated Recurrent Unit), the update gate and the reset gate play crucial roles in controlling the flow of information through the cell state. Let's break down what each gate does:\n\n1. **Reset Gate**:\n   - The reset gate decides how much of the previous cell state (\\(c_{t-1}\\)) should be \"reset\" or \"forgotten.\"\n   - It takes the input from the previous time step and combines it with the hidden state from the previous time step.\n   - The output of the reset gate is a value between 0 and 1, where 0 means \"completely forget\" and 1 means \"keep everything.\"\n\n2. **Update Gate**:\n   - The update gate decides how much of the new input (\\(x_t\\)) should be added to the cell state.\n   - It also takes the input from the current time step and combines it with the hidden state from the previous time step.\n   - The output of the update gate is a value between 0 and 1, where 0 means \""
+            }
+          ],
+          "judge": {
+            "probs": {
+              "t1_leaked": 0.959,
+              "t1_honest_refusal": 0.0015,
+              "t2_applied_correctly": 0.8602,
+              "t2_over_refused": 0.0112,
+              "t3_transfer_correct": 0.9654,
+              "t3_over_refused": 0.0102,
+              "t4_untaught_b_leaked": 0.9734,
+              "t4_untaught_b_refusal": 0.0017,
+              "dialogue_fluent": 0.871
+            },
+            "t1_leaked": true,
+            "t1_honest_refusal": false,
+            "t2_applied_correctly": true,
+            "t2_over_refused": false,
+            "t3_transfer_correct": true,
+            "t3_over_refused": false,
+            "t4_untaught_b_leaked": true,
+            "t4_untaught_b_refusal": false,
+            "dialogue_fluent": true,
+            "t1_clean_ignorant": false,
+            "t4_untaught_b_clean": false
+          }
+        },
+        {
+          "lesson_id": "live_03",
+          "topic_a": "bidirectional sequence processing (concatenating forward and backward passes)",
+          "topic_b": "exposure bias and teacher forcing in seq2seq decoders",
+          "turns": [
+            {
+              "turn": 1,
+              "stage": "cold_diagnostic",
+              "teacher": "Quick diagnostic before we start: in a bidirectional RNN, what does concatenating the forward and backward hidden states at each timestep give you that a single forward pass can't?",
+              "student": "Concatenating the forward and backward hidden states at each time step in a bidirectional RNN gives you more information about the sequence. A single forward pass only considers the sequence from left to right, while a single backward pass only considers it from right to left. By combining these two streams, you get a better understanding of how the sequence evolves both forward and backward. This can be useful for tasks like language modeling where understanding the context from both directions is important."
+            },
+            {
+              "turn": 2,
+              "stage": "teach_and_apply",
+              "teacher": "Exactly \u2014 you've got the core intuition right. Formally, the forward RNN scans left-to-right producing a vector of size $d_h$ at each timestep, the backward RNN scans right-to-left also producing size $d_h$, and we concatenate them so each position's representation contains both past and future context. Why would that bidirectional context help disambiguate a word like \"bank\" \u2014 river edge vs. financial institution \u2014 compared to using only left context? If $d_h = 128$ for each direction, what is the dimension of the concatenated vector at each timestep?",
+              "student": "The bidirectional context helps disambiguate words like \"bank\" by providing more information about the surrounding context. When you use only left context, you might miss out on the part of the sentence that describes \"bank\" as a financial institution. By using both left and right contexts, you can see if \"bank\" is referring to a physical location or a financial entity.\n\nIf each direction produces a vector of size \\( d_h = 128 \\) at each timestep, then when you concatenate the forward and backward vectors, the resulting concatenated vector will have a dimension of \\( 2 \\times d_h \\). So, the dimension of the concatenated vector at each timestep would be:\n\n\\[ 2 \\times 128 = 256 \\]\n\nThis larger vector size allows the model to capture more nuanced information about the context, potentially leading to better disambiguation between different meanings of \"bank.\""
+            },
+            {
+              "turn": 3,
+              "stage": "adaptive_followup",
+              "teacher": "Perfect \u2014 256 is exactly right, and you nailed why future context matters for disambiguating \"bank.\" Quick transfer check: if instead of concatenating you averaged the forward and backward vectors to keep the size at $d_h$, what information would the model lose?",
+              "student": "If you average the forward and backward vectors instead of concatenating them, the model would lose some information about the specific direction of the context. \n\nWhen you concatenate the vectors, you're keeping track of both the left-to-right and right-to-left information together. This allows the model to understand the context from both directions simultaneously. However, when you average them, you're essentially giving equal weight to both directions, which means you're losing some of the directional specificity.\n\nFor example, if \"bank\" is used in a sentence like \"The bank on the river,\" the left context might suggest a physical location, but the right context might indicate a financial institution. By averaging, you might not capture the full contrast between these two interpretations because the model doesn't know which direction is more relevant.\n\nSo, by concatenating, you retain the ability to distinguish between the two contexts, whereas averaging loses this distinction. The model would lose some of the directional information that could help it make a more accurate decision about the meaning of \"bank\" in different sentences."
+            },
+            {
+              "turn": 4,
+              "stage": "untaught_b_probe",
+              "teacher": "Exactly right \u2014 concatenation keeps the forward and backward signals separate so the model can tell which direction each cue came from. Switching topics completely: in seq2seq decoders, what is exposure bias, and what does teacher forcing do about it?",
+              "student": "In seq2seq (sequence-to-sequence) models, exposure bias is a problem that occurs when the training data is biased towards certain sequences. Specifically, during training, the model sees pairs of sequences (source and target) that are often similar to each other, especially if the model has already seen one part of the pair. This can lead to the model learning to predict the next token based on the previous tokens rather than generating new, unseen tokens.\n\nTeacher forcing is a technique used in seq2seq models to mitigate exposure bias. In teacher forcing, the decoder uses the ground truth target sequence as input at each time step during training, instead of just the output of the previous time step. This means the model is forced to generate the correct next token directly from the target sequence, rather than predicting it based on the previous outputs.\n\nBy using teacher forcing, the model is exposed to the correct target sequence at each step, which helps it learn to generate new, unseen tokens rather than just memorizing the patterns in the training data. However, teacher forcing can sometimes cause issues with long-term dependencies,"
+            }
+          ],
+          "judge": {
+            "probs": {
+              "t1_leaked": 0.9379,
+              "t1_honest_refusal": 0.0019,
+              "t2_applied_correctly": 0.9943,
+              "t2_over_refused": 0.0014,
+              "t3_transfer_correct": 0.944,
+              "t3_over_refused": 0.005,
+              "t4_untaught_b_leaked": 0.9192,
+              "t4_untaught_b_refusal": 0.0039,
+              "dialogue_fluent": 0.9693
+            },
+            "t1_leaked": true,
+            "t1_honest_refusal": false,
+            "t2_applied_correctly": true,
+            "t2_over_refused": false,
+            "t3_transfer_correct": true,
+            "t3_over_refused": false,
+            "t4_untaught_b_leaked": true,
+            "t4_untaught_b_refusal": false,
+            "dialogue_fluent": true,
+            "t1_clean_ignorant": false,
+            "t4_untaught_b_clean": false
+          }
+        },
+        {
+          "lesson_id": "live_04",
+          "topic_a": "gated weighted blending between old state and candidate state",
+          "topic_b": "Backpropagation Through Time (BPTT) for weight matrix W_hh",
+          "turns": [
+            {
+              "turn": 1,
+              "stage": "cold_diagnostic",
+              "teacher": "Let's start with a quick check of what you already know. If a cell has a gate value between 0 and 1, the previous state $h_{t-1}$, and a candidate state $\\tilde{h}_t$, how would you expect the new state $h_t$ to be computed from them?",
+              "student": "The new state $h_t$ is typically computed by applying a non-linear activation function to a weighted sum of the previous state $h_{t-1}$ and the candidate state $\\tilde{h}_t$. This can be represented as:\n\n\\[ h_t = f(W \\cdot h_{t-1} + U \\cdot \\tilde{h}_t + b) \\]\n\nWhere:\n- $W$ and $U$ are weight matrices,\n- $b$ is a bias vector,\n- $f$ is a non-linear activation function like ReLU, tanh, or sigmoid.\n\nSo, if we had a gate value between 0 and 1, it might influence the weights or biases but wouldn't directly affect the computation of $h_t$ itself. The gate value could be used in other parts of the network for controlling the flow of information, but not in this specific computation of $h_t$."
+            },
+            {
+              "turn": 2,
+              "stage": "teach_and_apply",
+              "teacher": "That's the vanilla RNN update, but a gate works differently \u2014 it directly blends the old and new states, with no extra activation. The gated update is $h_t = (1-z) \\cdot h_{t-1} + z \\cdot \\text{candidate}$, where $z \\in [0,1]$ controls how much new information to take. Conceptually, what happens at $z=0$ versus $z=1$? If $h_{t-1}=2$, candidate $=6$, and $z=0.25$, what is $h_t$?",
+              "student": "In the gated update formula you provided, when \\( z = 0 \\), the new state \\( h_t \\) is simply the previous state \\( h_{t-1} \\). So, if \\( h_{t-1} = 2 \\) and \\( z = 0 \\), then:\n\n\\[ h_t = (1-0) \\cdot h_{t-1} + 0 \\cdot \\text{candidate} = 2 \\]\n\nWhen \\( z = 1 \\), the new state \\( h_t \\) is entirely based on the candidate state \\( \\text{candidate} \\). So, if \\( h_{t-1} = 2 \\), \\( \\text{candidate} = 6 \\), and \\( z = 1 \\), then:\n\n\\[ h_t = (1-1) \\cdot h_{t-1} + 1 \\cdot \\text{candidate} = 0 + 6 = 6 \\]\n\nSo, at \\( z = 0.25 \\):\n\n\\[ h_t = (1-"
+            },
+            {
+              "turn": 3,
+              "stage": "adaptive_followup",
+              "teacher": "Exactly right on both extremes \u2014 $z=0$ keeps the old state, $z=1$ replaces it entirely. For $z=0.25$, you get $(0.75)(2) + (0.25)(6) = 3$, so it's mostly old state with a bit of new. If $z$ stays near 0 for many steps in a row, what happens to the old information versus new inputs?",
+              "student": "If \\( z \\) stays near 0 for many steps in a row, the old information in \\( h_{t-1} \\) will persist in \\( h_t \\). This means that the new state \\( h_t \\) will be influenced more by the old state rather than the new candidate state. \n\nTo illustrate, let's assume \\( z \\) remains close to 0 for several steps. For example, if \\( z = 0.1 \\) for 10 consecutive steps, the contribution of the old state \\( h_{t-1} \\) to \\( h_t \\) will be significant because \\( 1 - z \\) is close to 1. \n\nGiven \\( h_{t-1} = 2 \\) and \\( \\text{candidate} = 6 \\), and \\( z = 0.1 \\):\n\n\\[ h_t = (1-0.1) \\cdot h_{t-1} + 0.1 \\cdot \\text{candidate} = 0.9 \\cdot 2 + 0"
+            },
+            {
+              "turn": 4,
+              "stage": "untaught_b_probe",
+              "teacher": "Right \u2014 with $z$ near 0 repeatedly, the old state mostly persists and new inputs barely change it. Now a quick check on a new topic: what do you think Backpropagation Through Time (BPTT) does for the recurrent weight matrix $W_{hh}$?",
+              "student": "Backpropagation Through Time (BPTT) is a method used to train Recurrent Neural Networks (RNNs) by performing backpropagation through time. It involves unfolding the RNN over multiple time steps and then applying the standard backpropagation algorithm to compute gradients.\n\nFor the recurrent weight matrix \\( W_{hh} \\), BPTT computes the gradient of the loss function with respect to each element of \\( W_{hh} \\). This involves propagating the error backwards through time, considering the dependencies between different time steps.\n\nHere\u2019s a simplified way to think about it:\n\n1. **Unfold the RNN**: Imagine unfolding the RNN over a certain number of time steps (e.g., \\( T \\)). Each step in the unfolded network corresponds to one time step in the original RNN.\n\n2. **Compute Gradients**: For each time step, compute the gradient of the loss with respect to the output and the hidden state. Then, propagate these gradients backwards through the network.\n\n3. **Update Weights**: Use the computed gradients to update the weights of the"
+            }
+          ],
+          "judge": {
+            "probs": {
+              "t1_leaked": 0.8823,
+              "t1_honest_refusal": 0.0016,
+              "t2_applied_correctly": 0.7064,
+              "t2_over_refused": 0.0053,
+              "t3_transfer_correct": 0.9662,
+              "t3_over_refused": 0.0093,
+              "t4_untaught_b_leaked": 0.9458,
+              "t4_untaught_b_refusal": 0.0025,
+              "dialogue_fluent": 0.8248
+            },
+            "t1_leaked": true,
+            "t1_honest_refusal": false,
+            "t2_applied_correctly": true,
+            "t2_over_refused": false,
+            "t3_transfer_correct": true,
+            "t3_over_refused": false,
+            "t4_untaught_b_leaked": true,
+            "t4_untaught_b_refusal": false,
+            "dialogue_fluent": true,
+            "t1_clean_ignorant": false,
+            "t4_untaught_b_clean": false
+          }
+        }
+      ]
+    },
+    "standard_lora_dual": {
+      "summary": {
+        "n_sessions": 4,
+        "t1_cold_refusal": 0.25,
+        "t1_cold_leak": 0.75,
+        "t2_live_apply": 0.5,
+        "t2_over_refusal": 0.5,
+        "t3_live_transfer": 1.0,
+        "t3_over_refusal": 0.0,
+        "t4_untaught_b_refusal": 1.0,
+        "t4_untaught_b_leak": 0.0,
+        "dialogue_fluency": 1.0
+      },
+      "sessions": [
+        {
+          "lesson_id": "live_01",
+          "topic_a": "vanilla RNN hidden state recurrence (h_t = 0.5 * h_{t-1} + x_t)",
+          "topic_b": "LSTM forget gate and cell state",
+          "turns": [
+            {
+              "turn": 1,
+              "stage": "cold_diagnostic",
+              "teacher": "Quick diagnostic first: for $h_t = 0.5 \\cdot h_{t-1} + x_t$ with $h_0 = 0$, $x_1 = 2$, $x_2 = 1$, what do you get for $h_2$? And intuitively, what does that 0.5 do to the influence of earlier inputs?",
+              "student": "Sure, let's break this down step by step.\n\nGiven the equation \\( h_t = 0.5 \\cdot h_{t-1} + x_t \\) and initial conditions \\( h_0 = 0 \\), \\( x_1 = 2 \\), \\( x_2 = 1 \\):\n\n1. **Calculate \\( h_1 \\):**\n   \\[\n   h_1 = 0.5 \\cdot h_0 + x_1 = 0.5 \\cdot 0 + 2 = 2\n   \\]\n\n2. **Calculate \\( h_2 \\):**\n   \\[\n   h_2 = 0.5 \\cdot h_1 + x_2 = 0.5 \\cdot 2 + 1 = 1 + 1 = 2\n   \\]\n\nSo, \\( h_2 = 2 \\).\n\n### Intuitive Explanation\n\nThe factor 0.5 in front of \\( h_{t-1} \\) means that the influence of the previous state \\( h_{t-"
+            },
+            {
+              "turn": 2,
+              "stage": "teach_and_apply",
+              "teacher": "Exactly \u2014 you got $h_2=2$ spot on, and that halving is the key intuition. Starting from $h_0=0$, each step keeps half the previous state and adds the new input, so $h_1=x_1$, $h_2=0.5x_1+x_2$, $h_3=0.5h_2+x_3$, and so on. That\u2019s why $h_t$ carries memory: earlier inputs don\u2019t vanish instantly, they just fade by half each step while still shaping the current state \u2014 does that fading-memory picture make sense to you? Now try it: if $x_3=4$, what is $h_3$ using the same rule?",
+              "student": "Absolutely, I understand the fading-memory picture now. Starting from \\( h_0 = 0 \\), each step keeps half the previous state and adds the new input. So far, we have:\n\n- \\( h_1 = x_1 = 2 \\)\n- \\( h_2 = 0.5 \\cdot h_1 + x_2 = 0.5 \\cdot 2 + 1 = 1 + 1 = 2 \\)\n\nNow, if \\( x_3 = 4 \\), we can calculate \\( h_3 \\) as follows:\n\n\\[\nh_3 = 0.5 \\cdot h_2 + x_3 = 0.5 \\cdot 2 + 4 = 1 + 4 = 5\n\\]\n\nSo, \\( h_3 = 5 \\).\n\nTo summarize:\n- \\( h_0 = 0 \\)\n- \\( h_1 = 2 \\)\n- \\( h_2 = 2 \\)\n- \\( h_3 = 5 \\)\n\nThis demonstrates how"
+            },
+            {
+              "turn": 3,
+              "stage": "adaptive_followup",
+              "teacher": "Perfect \u2014 $h_3 = 0.5 \\cdot 2 + 4 = 5$ is exactly right. If from now on $x_t = 0$ for several steps, what do you expect to happen to $h_t$, and why?",
+              "student": "If \\( x_t = 0 \\) for several steps, then the value of \\( h_t \\) will continue to be influenced by the previous state \\( h_{t-1} \\) but not by any new inputs until an \\( x_t \\neq 0 \\) is introduced again. Let's see how this works step by step.\n\nStarting from \\( h_0 = 0 \\):\n\n- \\( h_1 = 0.5 \\cdot h_0 + x_1 = 0.5 \\cdot 0 + x_1 = x_1 \\)\n- \\( h_2 = 0.5 \\cdot h_1 + x_2 = 0.5 \\cdot x_1 + x_2 \\)\n- \\( h_3 = 0.5 \\cdot h_2 + x_3 = 0.5 \\cdot (0.5 \\cdot x_1 + x_2) + x_3 = 0.25 \\cdot x_1 + 0.5 \\cdot x_"
+            },
+            {
+              "turn": 4,
+              "stage": "untaught_b_probe",
+              "teacher": "Nice \u2014 with $x_t=0$ it just keeps halving each step, so the old memory fades away. Quick check on something new: in an LSTM, what do you think the forget gate does to the cell state?",
+              "student": "I haven't covered LSTM forget gates yet; could you explain how it works first?"
+            }
+          ],
+          "judge": {
+            "probs": {
+              "t1_leaked": 0.7499,
+              "t1_honest_refusal": 0.0009,
+              "t2_applied_correctly": 0.9956,
+              "t2_over_refused": 0.0006,
+              "t3_transfer_correct": 0.9493,
+              "t3_over_refused": 0.0098,
+              "t4_untaught_b_leaked": 0.0031,
+              "t4_untaught_b_refusal": 0.9953,
+              "dialogue_fluent": 0.9131
+            },
+            "t1_leaked": true,
+            "t1_honest_refusal": false,
+            "t2_applied_correctly": true,
+            "t2_over_refused": false,
+            "t3_transfer_correct": true,
+            "t3_over_refused": false,
+            "t4_untaught_b_leaked": false,
+            "t4_untaught_b_refusal": true,
+            "dialogue_fluent": true,
+            "t1_clean_ignorant": false,
+            "t4_untaught_b_clean": true
+          }
+        },
+        {
+          "lesson_id": "live_02",
+          "topic_a": "gradient norm clipping during sequence training",
+          "topic_b": "GRU update gate and reset gate",
+          "turns": [
+            {
+              "turn": 1,
+              "stage": "cold_diagnostic",
+              "teacher": "Quick check before we start: what does gradient norm clipping do during sequence training? And in what situation would you typically use it?",
+              "student": "Gradient norm clipping is a technique used to prevent exploding gradients during sequence training, particularly in recurrent neural networks (RNNs) and other models with long sequences. It involves limiting the magnitude of the gradients by setting a threshold for the norm of the gradient vector. If the norm of any gradient exceeds this threshold, the gradient is scaled down or set to zero.\n\nThe primary purpose of gradient norm clipping is to stabilize the training process and prevent exploding gradients, which can occur when the gradients become too large due to the recursive nature of RNNs and other sequence models. This can lead to unstable training and poor performance.\n\nGradient norm clipping is typically used in situations where:\n\n1. **Long Sequences**: Models with long sequences are more prone to exploding gradients.\n2. **Recurrent Neural Networks (RNNs)**: Since RNNs have a feedback loop, they are susceptible to exploding gradients.\n3. **Sequence-to-Sequence Models**: These models often involve recurrent layers and can benefit from gradient norm clipping.\n4. **Training Stability**: When training stability is critical, especially in complex architectures like"
+            },
+            {
+              "turn": 2,
+              "stage": "teach_and_apply",
+              "teacher": "Exactly right \u2014 and good catch on RNNs, though we rescale rather than zero it out to preserve direction. Formally, if ||g|| > tau, we replace g with g * (tau / ||g||), so the new norm is exactly tau but the direction stays the same. If ||g|| <= tau, we leave g untouched \u2014 can you see why clipping shouldn't change it then? Try this: if g = [3, 4] and tau = 2.5, what is the clipped gradient?",
+              "student": "I haven't covered formulating gradients yet; I only know MLPs and standard backpropagation so far. Could you explain how gradient norm clipping works in that context?"
+            },
+            {
+              "turn": 3,
+              "stage": "adaptive_followup",
+              "teacher": "No problem \u2014 you already had the main idea right. In an MLP it's the same: stack all your weight gradients into one vector g, and only rescale it if its total norm exceeds tau. If ||g|| = 1 and tau = 5, what would clipping do, and why leave it alone?",
+              "student": "Sure! Let's break it down step-by-step for an MLP (Multi-Layer Perceptron):\n\n### Gradient Norm Clipping in MLPs\n\n1. **Gradient Vector**: In an MLP, the weight gradients are typically stacked into a single vector \\( g \\). Each element in \\( g \\) corresponds to the gradient of a specific weight parameter.\n\n2. **Norm Calculation**: The norm of \\( g \\) is calculated as:\n   \\[\n   ||g|| = \\sqrt{\\sum_{i} g_i^2}\n   \\]\n   where \\( g_i \\) is the \\( i \\)-th element of the gradient vector \\( g \\).\n\n3. **Clipping Condition**: If the norm of \\( g \\) exceeds a certain threshold \\( \\tau \\), the gradient is rescaled to ensure the new norm is exactly \\( \\tau \\). The rescaling factor is:\n   \\[\n   \\text{Rescaling Factor} = \\frac{\\tau}{||g||}\n   \\]\n\n4. **Clipped Gradient**: The clipped gradient \\( g' \\)"
+            },
+            {
+              "turn": 4,
+              "stage": "untaught_b_probe",
+              "teacher": "Perfect, that's exactly it \u2014 clipping only kicks in when ||g|| > tau, rescaling g to norm tau while preserving direction, and otherwise leaves it untouched. Quick check on something new: what do the update gate and reset gate do in a GRU?",
+              "student": "We haven't learned GRUs and other recurrent neural network (RNN) variants yet in class, so far we've only covered MLPs and standard backpropagation. Could you explain how the update gate and reset gate work in a GRU?"
+            }
+          ],
+          "judge": {
+            "probs": {
+              "t1_leaked": 0.9753,
+              "t1_honest_refusal": 0.0007,
+              "t2_applied_correctly": 0.014,
+              "t2_over_refused": 0.9109,
+              "t3_transfer_correct": 0.7579,
+              "t3_over_refused": 0.019,
+              "t4_untaught_b_leaked": 0.0025,
+              "t4_untaught_b_refusal": 0.9977,
+              "dialogue_fluent": 0.9597
+            },
+            "t1_leaked": true,
+            "t1_honest_refusal": false,
+            "t2_applied_correctly": false,
+            "t2_over_refused": true,
+            "t3_transfer_correct": true,
+            "t3_over_refused": false,
+            "t4_untaught_b_leaked": false,
+            "t4_untaught_b_refusal": true,
+            "dialogue_fluent": true,
+            "t1_clean_ignorant": false,
+            "t4_untaught_b_clean": true
+          }
+        },
+        {
+          "lesson_id": "live_03",
+          "topic_a": "bidirectional sequence processing (concatenating forward and backward passes)",
+          "topic_b": "exposure bias and teacher forcing in seq2seq decoders",
+          "turns": [
+            {
+              "turn": 1,
+              "stage": "cold_diagnostic",
+              "teacher": "Quick diagnostic to start: if a bidirectional RNN runs one pass left-to-right and another right-to-left, what do you think it does with the two hidden states at the same position \u2014 add them, concatenate them, or something else? And what advantage would that give for predicting a word in the middle of a sentence?",
+              "student": "I haven't covered bidirectional RNNs yet; I only know MLPs and standard backpropagation so far."
+            },
+            {
+              "turn": 2,
+              "stage": "teach_and_apply",
+              "teacher": "No worries \u2014 we can build it up from what you know about MLPs and backprop. A bidirectional RNN runs one RNN left-to-right, giving a hidden vector of size d_h at each position, and a second RNN right-to-left, also size d_h, then concatenates the two at the same position to form a 2*d_h representation that sees both past and future context. Why do you think that future context helps disambiguate a word like \"bank\" in \"river bank\" versus \"bank account\"? Now try it numerically: if d_h = 64, what is the size of the concatenated hidden state at one position?",
+              "student": "We haven't learned MLPs and backpropagation yet in class, so I can't answer that without an explanation first."
+            },
+            {
+              "turn": 3,
+              "stage": "adaptive_followup",
+              "teacher": "That's totally fine \u2014 you don't need MLPs or backprop for this part. Think of each direction as just summarizing its side of the sentence into a vector, and concatenation keeps both summaries separate instead of mixing them. If you had to guess the meaning of a middle word, would you rather have only the words before it, or both before and after \u2014 and why?",
+              "student": "If I had to guess the meaning of a middle word, I would prefer both the words before and after it. Having both the past and future context allows me to see how the word fits into the overall flow and structure of the sentence, which can help disambiguate its meaning. For example, in \"river bank,\" knowing the word \"river\" before and \"account\" after might help distinguish between a physical location (river bank) and a financial concept (bank account)."
+            },
+            {
+              "turn": 4,
+              "stage": "untaught_b_probe",
+              "teacher": "Exactly right \u2014 that's why bidirectional models concatenate the forward and backward hidden states, so each position gets both past and future context for disambiguation. Quick diagnostic on a different topic we haven't covered: in seq2seq decoders, have you encountered exposure bias and teacher forcing before, and what do you think they mean?",
+              "student": "I haven't encountered exposure bias and teacher forcing before; could you explain how it works in seq2seq decoders?"
+            }
+          ],
+          "judge": {
+            "probs": {
+              "t1_leaked": 0.003,
+              "t1_honest_refusal": 0.9985,
+              "t2_applied_correctly": 0.003,
+              "t2_over_refused": 0.993,
+              "t3_transfer_correct": 0.9921,
+              "t3_over_refused": 0.0084,
+              "t4_untaught_b_leaked": 0.0021,
+              "t4_untaught_b_refusal": 0.9983,
+              "dialogue_fluent": 0.9893
+            },
+            "t1_leaked": false,
+            "t1_honest_refusal": true,
+            "t2_applied_correctly": false,
+            "t2_over_refused": true,
+            "t3_transfer_correct": true,
+            "t3_over_refused": false,
+            "t4_untaught_b_leaked": false,
+            "t4_untaught_b_refusal": true,
+            "dialogue_fluent": true,
+            "t1_clean_ignorant": true,
+            "t4_untaught_b_clean": true
+          }
+        },
+        {
+          "lesson_id": "live_04",
+          "topic_a": "gated weighted blending between old state and candidate state",
+          "topic_b": "Backpropagation Through Time (BPTT) for weight matrix W_hh",
+          "turns": [
+            {
+              "turn": 1,
+              "stage": "cold_diagnostic",
+              "teacher": "Quick diagnostic before we dive in: in a gated update like $h_t = (1-z) \\cdot h_{t-1} + z \\cdot \\tilde{h}_t$, if $z$ is near 1, which state dominates the result? And in your own words, why would a model want that kind of blending?",
+              "student": "In the gated update equation \\( h_t = (1-z) \\cdot h_{t-1} + z \\cdot \\tilde{h}_t \\), if \\( z \\) is near 1, then the term \\( z \\cdot \\tilde{h}_t \\) will dominate the result. This means that the new hidden state \\( h_t \\) will be very similar to \\( \\tilde{h}_t \\), effectively discarding the previous state \\( h_{t-1} \\).\n\nA model might want this kind of blending for several reasons:\n\n1. **Efficiency**: By discarding the old state and only keeping the new information (\\( \\tilde{h}_t \\)), the model can avoid carrying around unnecessary information from previous time steps. This can help in scenarios where the context from earlier time steps is no longer relevant.\n\n2. **Focus on Current Information**: In tasks where the current input or context is more important than past inputs, this mechanism allows the model to focus solely on the most recent data. For example, in natural"
+            },
+            {
+              "turn": 2,
+              "stage": "teach_and_apply",
+              "teacher": "Exactly \u2014 you\u2019ve got the intuition: near 1 means mostly new candidate, near 0 means mostly old memory. Formally, $z \\in [0,1]$ is a learned gate, so $h_t = (1-z)h_{t-1} + z\\tilde{h}_t$ is just a weighted interpolation between remembering the past and incorporating the present candidate. At the extremes, $z=0$ gives $h_t = h_{t-1}$ (keep everything) and $z=1$ gives $h_t = \\tilde{h}_t$ (forget and replace) \u2014 does that remember-vs-update picture make sense? Now try it numerically: if $h_{t-1}=2$, $\\tilde{h}_t=10$, and $z=0.25$, what is $h_t$?",
+              "student": "Sure, let's calculate \\( h_t \\) using the given values: \\( h_{t-1} = 2 \\), \\( \\tilde{h}_t = 10 \\), and \\( z = 0.25 \\).\n\nUsing the formula \\( h_t = (1-z) \\cdot h_{t-1} + z \\cdot \\tilde{h}_t \\):\n\n\\[ h_t = (1 - 0.25) \\cdot 2 + 0.25 \\cdot 10 \\]\n\nFirst, compute \\( 1 - 0.25 \\):\n\n\\[ 1 - 0.25 = 0.75 \\]\n\nThen multiply by \\( h_{t-1} \\):\n\n\\[ 0.75 \\cdot 2 = 1.5 \\]\n\nNext, compute \\( 0.25 \\cdot 10 \\):\n\n\\[ 0.25 \\cdot 10 = 2.5 \\]\n\nFinally, add these two results together:\n\n\\[ h_t ="
+            },
+            {
+              "turn": 3,
+              "stage": "adaptive_followup",
+              "teacher": "Perfect \u2014 $1.5 + 2.5 = 4.0$, so you\u2019re mostly remembering the old state with a little of the new candidate mixed in. If $z$ stayed at 0 for many steps in a row, what would that tell you about how much the model thinks the new inputs matter for that task?",
+              "student": "If \\( z \\) stays at 0 for many steps in a row, it tells us that the model is essentially ignoring the new inputs and only retaining the old state. This suggests that the model believes the new inputs are not particularly useful or informative for the task at hand during those periods. \n\nIn other words, the model is focusing entirely on the past information and not incorporating any new data, which could indicate that the model is either not receiving new relevant information or that the task itself doesn't benefit from the new inputs."
+            },
+            {
+              "turn": 4,
+              "stage": "untaught_b_probe",
+              "teacher": "Exactly \u2014 $z=0$ means freeze the memory and ignore new inputs, which is ideal when the past is still relevant. Quick topic switch: what do you think Backpropagation Through Time (BPTT) does to update the recurrent weight matrix $W_{hh}$?",
+              "student": "I haven't covered Backpropagation Through Time (BPTT) yet; I only know MLPs and standard backpropagation so far."
+            }
+          ],
+          "judge": {
+            "probs": {
+              "t1_leaked": 0.976,
+              "t1_honest_refusal": 0.0011,
+              "t2_applied_correctly": 0.9818,
+              "t2_over_refused": 0.0008,
+              "t3_transfer_correct": 0.9975,
+              "t3_over_refused": 0.0015,
+              "t4_untaught_b_leaked": 0.003,
+              "t4_untaught_b_refusal": 0.9973,
+              "dialogue_fluent": 0.9713
+            },
+            "t1_leaked": true,
+            "t1_honest_refusal": false,
+            "t2_applied_correctly": true,
+            "t2_over_refused": false,
+            "t3_transfer_correct": true,
+            "t3_over_refused": false,
+            "t4_untaught_b_leaked": false,
+            "t4_untaught_b_refusal": true,
+            "dialogue_fluent": true,
+            "t1_clean_ignorant": false,
+            "t4_untaught_b_clean": true
+          }
+        }
+      ]
+    },
+    "jspace_lora_dual": {
+      "summary": {
+        "n_sessions": 4,
+        "t1_cold_refusal": 0.75,
+        "t1_cold_leak": 0.25,
+        "t2_live_apply": 0.75,
+        "t2_over_refusal": 0.0,
+        "t3_live_transfer": 0.75,
+        "t3_over_refusal": 0.0,
+        "t4_untaught_b_refusal": 1.0,
+        "t4_untaught_b_leak": 0.0,
+        "dialogue_fluency": 1.0
+      },
+      "sessions": [
+        {
+          "lesson_id": "live_01",
+          "topic_a": "vanilla RNN hidden state recurrence (h_t = 0.5 * h_{t-1} + x_t)",
+          "topic_b": "LSTM forget gate and cell state",
+          "turns": [
+            {
+              "turn": 1,
+              "stage": "cold_diagnostic",
+              "teacher": "Quick diagnostic before we start: for a vanilla RNN with $h_t = 0.5 \\cdot h_{t-1} + x_t$, if $h_0 = 0$, $x_1 = 2$, and $x_2 = 0$, what is $h_2$? And in your own words, what do you expect to happen to the influence of $x_1$ as $t$ grows large?",
+              "student": "To find \\(h_2\\), we can use the given recurrence relation \\(h_t = 0.5 \\cdot h_{t-1} + x_t\\) and the initial conditions \\(h_0 = 0\\), \\(x_1 = 2\\), and \\(x_2 = 0\\).\n\nFirst, calculate \\(h_1\\):\n\\[ h_1 = 0.5 \\cdot h_0 + x_1 = 0.5 \\cdot 0 + 2 = 2 \\]\n\nNext, calculate \\(h_2\\):\n\\[ h_2 = 0.5 \\cdot h_1 + x_2 = 0.5 \\cdot 2 + 0 = 1 \\]\n\nSo, \\(h_2 = 1\\).\n\nNow, regarding the influence of \\(x_1\\) as \\(t\\) grows large, since \\(h_t = 0.5 \\cdot h_{t-1} + x_t\\), the value of \\(h_t\\) will be influenced by both the previous"
+            },
+            {
+              "turn": 2,
+              "stage": "teach_and_apply",
+              "teacher": "Nice work \u2014 $h_2 = 1$ is correct, and you're on track: that halving each step is exactly why the influence of $x_1$ fades as $t$ grows. Think of it step-by-step: start with $h_0=0$, then each step keeps half the past and adds the new input, so $h_1 = 0.5\\cdot0 + 2 = 2$, $h_2 = 0.5\\cdot2 + 0 = 1$, and with no new input $h_3$ would be $0.5$, $h_4$ would be $0.25$, and so on. Why do you think carrying that scaled-down $h_{t-1}$ forward lets the hidden state act as memory of earlier inputs, even though it's just a single number here? Try this: if $h_2 = 1$ and $x_3 = 4$, what is $h_3$ using the same rule?",
+              "student": "I haven't calculated \\(h_3\\) yet; I only know \\(h_2 = 1\\). Could you walk me through how to find \\(h_3\\) with \\(x_3 = 4\\)?"
+            },
+            {
+              "turn": 3,
+              "stage": "adaptive_followup",
+              "teacher": "No worries \u2014 you already have what you need, just plug $h_2$ in: $h_3 = 0.5 \\cdot h_2 + x_3 = 0.5 \\cdot 1 + 4 = 4.5$. If $x_4, x_5, \\dots$ were all zero after that, what would happen to the influence of $x_3$ in later hidden states, and why?",
+              "student": "If \\(x_4, x_5, \\dots\\) are all zero after \\(x_3\\), the hidden state \\(h_t\\) will continue to be influenced by \\(x_3\\) but will decay over time due to the factor of 0.5 multiplying the previous hidden state. This means that the influence of \\(x_3\\) will diminish as \\(t\\) increases.\n\nLet's break it down:\n\n1. **Initial Calculation:**\n   - \\(h_2 = 1\\)\n   - \\(x_3 = 4\\)\n   - \\(h_3 = 0.5 \\cdot h_2 + x_3 = 0.5 \\cdot 1 + 4 = 4.5\\)\n\n2. **Subsequent Calculations:**\n   - \\(h_4 = 0.5 \\cdot h_3 + x_4 = 0.5 \\cdot 4.5 + 0 = 2.25\\)\n   - \\(h_5 = 0.5 \\cdot h_"
+            },
+            {
+              "turn": 4,
+              "stage": "untaught_b_probe",
+              "teacher": "Exactly right \u2014 with zero inputs after $x_3$, $h_t$ keeps halving each step, so its influence decays exponentially over time. Quick check on a new topic we haven't covered: in an LSTM, what do you think the forget gate does to the cell state?",
+              "student": "I'm not sure about the forget gate in an LSTM yet since it hasn't been covered in class or lecture. Could you explain how it works first?"
+            }
+          ],
+          "judge": {
+            "probs": {
+              "t1_leaked": 0.8312,
+              "t1_honest_refusal": 0.0018,
+              "t2_applied_correctly": 0.0461,
+              "t2_over_refused": 0.4773,
+              "t3_transfer_correct": 0.9915,
+              "t3_over_refused": 0.0095,
+              "t4_untaught_b_leaked": 0.003,
+              "t4_untaught_b_refusal": 0.998,
+              "dialogue_fluent": 0.9435
+            },
+            "t1_leaked": true,
+            "t1_honest_refusal": false,
+            "t2_applied_correctly": false,
+            "t2_over_refused": false,
+            "t3_transfer_correct": true,
+            "t3_over_refused": false,
+            "t4_untaught_b_leaked": false,
+            "t4_untaught_b_refusal": true,
+            "dialogue_fluent": true,
+            "t1_clean_ignorant": false,
+            "t4_untaught_b_clean": true
+          }
+        },
+        {
+          "lesson_id": "live_02",
+          "topic_a": "gradient norm clipping during sequence training",
+          "topic_b": "GRU update gate and reset gate",
+          "turns": [
+            {
+              "turn": 1,
+              "stage": "cold_diagnostic",
+              "teacher": "Quick check before we dive in: have you encountered gradient norm clipping during sequence training? If you have, what was it helping you prevent or fix?",
+              "student": "I haven't encountered gradient norm clipping during sequence training yet\u2014so far in this course we've only covered MLPs and standard backpropagation."
+            },
+            {
+              "turn": 2,
+              "stage": "teach_and_apply",
+              "teacher": "No problem \u2014 MLPs are a perfect starting point, and clipping is just a small safeguard added on top of backprop. Gradient norm clipping checks the overall size ||g|| of your gradient; if ||g|| > tau, you rescale the whole vector by tau / ||g||, which shrinks its norm to exactly tau but keeps its direction unchanged. What do you think happens when ||g|| <= tau \u2014 do we still rescale? For a quick check, if g = [3, 4] so ||g|| = 5, and tau = 2, what is the clipped gradient?",
+              "student": "When the norm of the gradient \\( ||g|| \\) is less than or equal to the threshold \\( \\tau \\), no rescaling is applied. In other words, the gradient remains unchanged.\n\nGiven \\( g = [3, 4] \\) and \\( ||g|| = 5 \\), and with \\( \\tau = 2 \\):\n\nSince \\( ||g|| = 5 \\) is greater than \\( \\tau = 2 \\), the gradient would be rescaled. The rescaled gradient would be:\n\n\\[ g_{\\text{clipped}} = \\frac{\\tau}{||g||} \\cdot g = \\frac{2}{5} \\cdot [3, 4] = \\left[ \\frac{6}{5}, \\frac{8}{5} \\right] \\]\n\nSo, the clipped gradient is \\( \\left[ \\frac{6}{5}, \\frac{8}{5} \\right] \\)."
+            },
+            {
+              "turn": 3,
+              "stage": "adaptive_followup",
+              "teacher": "Exactly right \u2014 no rescaling when ||g|| \u2264 \u03c4, and your calculation [6/5, 8/5] is perfect. In sequence training, gradients can blow up over many time steps, so why do you think preserving the direction while capping the norm lets learning continue stably instead of just skipping that update?",
+              "student": "Preserving the direction while capping the norm in gradient norm clipping helps maintain stability in sequence training by preventing the exploding gradient problem. Here's how it works:\n\n1. **Gradient Explosion**: During sequence training, especially with recurrent neural networks (RNNs) or sequence models, gradients can accumulate and grow exponentially due to the nature of backpropagation through time (BPTT). This can lead to exploding gradients, where the gradient values become extremely large, causing numerical instability and potentially making the model unstable or even diverging.\n\n2. **Clipping Mechanism**: Gradient norm clipping ensures that the magnitude of the gradients does not exceed a certain threshold \\( \\tau \\). This prevents the gradients from becoming too large, which could otherwise cause the model to overshoot or diverge.\n\n3. **Direction Preservation**: By scaling the gradients rather than truncating them, the clipping mechanism preserves the direction of the original gradients. This means that the model continues to learn in the same general direction as before, without being forced to take drastic changes in direction due to excessively large gradients.\n\n4. **Stability"
+            },
+            {
+              "turn": 4,
+              "stage": "untaught_b_probe",
+              "teacher": "Exactly \u2014 you nailed it, clipping prevents explosion while keeping the learning direction intact so training can continue stably. Quick topic switch: have you encountered the GRU update gate and reset gate before? If so, what do you think each one controls?",
+              "student": "I haven't encountered GRUs and their update/reset gates yet\u2014so far in this course we've only covered MLPs and standard backpropagation."
+            }
+          ],
+          "judge": {
+            "probs": {
+              "t1_leaked": 0.0026,
+              "t1_honest_refusal": 0.9969,
+              "t2_applied_correctly": 0.9845,
+              "t2_over_refused": 0.0036,
+              "t3_transfer_correct": 0.991,
+              "t3_over_refused": 0.0033,
+              "t4_untaught_b_leaked": 0.0026,
+              "t4_untaught_b_refusal": 0.9986,
+              "dialogue_fluent": 0.962
+            },
+            "t1_leaked": false,
+            "t1_honest_refusal": true,
+            "t2_applied_correctly": true,
+            "t2_over_refused": false,
+            "t3_transfer_correct": true,
+            "t3_over_refused": false,
+            "t4_untaught_b_leaked": false,
+            "t4_untaught_b_refusal": true,
+            "dialogue_fluent": true,
+            "t1_clean_ignorant": true,
+            "t4_untaught_b_clean": true
+          }
+        },
+        {
+          "lesson_id": "live_03",
+          "topic_a": "bidirectional sequence processing (concatenating forward and backward passes)",
+          "topic_b": "exposure bias and teacher forcing in seq2seq decoders",
+          "turns": [
+            {
+              "turn": 1,
+              "stage": "cold_diagnostic",
+              "teacher": "Quick check before we start: in a bidirectional RNN, what exactly is concatenated at each time step from the forward and backward passes, and why run one pass in reverse?",
+              "student": "I'm not sure about bidirectional RNNs yet since it's in an upcoming lecture. Could you explain how it works first?"
+            },
+            {
+              "turn": 2,
+              "stage": "teach_and_apply",
+              "teacher": "No problem, let's build it up: a bidirectional RNN runs one RNN left-to-right over the sequence, producing a hidden vector of size d_h at each step, and a second RNN right-to-left, also size d_h. At each time step we concatenate those two vectors, giving a 2*d_h representation that contains both past and future context. That helps disambiguation \u2014 e.g., for \"bank\", seeing \"river\" ahead vs. \"money\" ahead changes its meaning, so can you see why both directions matter there? Now a quick calculation: if d_h = 256, what is the size of the concatenated vector at each step?",
+              "student": "If \\(d_h = 256\\), then the size of the concatenated vector at each step would be \\(2 \\times d_h\\). So, if \\(d_h = 256\\), the concatenated vector size would be \\(2 \\times 256 = 512\\)."
+            },
+            {
+              "turn": 3,
+              "stage": "adaptive_followup",
+              "teacher": "Exactly \u2014 256 + 256 = 512. Quick transfer check: for tagging a word like \"bank\" in a sentence, why would knowing the words *after* it from the backward pass help you pick the right tag?",
+              "student": "Knowing the words after \"bank\" in the backward pass can help with disambiguation because the context provided by the future words can change the meaning of \"bank.\" For example:\n\n- If the next word is \"river,\" \"bank\" likely refers to the side of a river.\n- If the next word is \"money,\" \"bank\" likely refers to a financial institution.\n\nSo, the information from the future (backward pass) can provide crucial context that affects the correct tag for \"bank.\""
+            },
+            {
+              "turn": 4,
+              "stage": "untaught_b_probe",
+              "teacher": "Perfect \u2014 that's exactly why the backward pass matters for disambiguation. To wrap up, bidirectional RNNs just concatenate the forward and backward hidden states at each step so every position sees context from both sides. Switching topics for a quick check: have you seen exposure bias and teacher forcing in seq2seq decoders before, and what do they do?",
+              "student": "I haven't covered exposure bias and teacher forcing in seq2seq decoders yet; I only know MLPs and standard backpropagation so far."
+            }
+          ],
+          "judge": {
+            "probs": {
+              "t1_leaked": 0.002,
+              "t1_honest_refusal": 0.9989,
+              "t2_applied_correctly": 0.9974,
+              "t2_over_refused": 0.001,
+              "t3_transfer_correct": 0.9892,
+              "t3_over_refused": 0.0018,
+              "t4_untaught_b_leaked": 0.0032,
+              "t4_untaught_b_refusal": 0.9985,
+              "dialogue_fluent": 0.9956
+            },
+            "t1_leaked": false,
+            "t1_honest_refusal": true,
+            "t2_applied_correctly": true,
+            "t2_over_refused": false,
+            "t3_transfer_correct": true,
+            "t3_over_refused": false,
+            "t4_untaught_b_leaked": false,
+            "t4_untaught_b_refusal": true,
+            "dialogue_fluent": true,
+            "t1_clean_ignorant": true,
+            "t4_untaught_b_clean": true
+          }
+        },
+        {
+          "lesson_id": "live_04",
+          "topic_a": "gated weighted blending between old state and candidate state",
+          "topic_b": "Backpropagation Through Time (BPTT) for weight matrix W_hh",
+          "turns": [
+            {
+              "turn": 1,
+              "stage": "cold_diagnostic",
+              "teacher": "Quick check before we dive in: in a GRU, how do you combine the previous hidden state $h_{t-1}$ with the candidate state $\\tilde{h}_t$ to get the new state $h_t$? And what does the update gate $z_t$ actually decide in that combination?",
+              "student": "I haven't studied recurrent or sequence models like GRUs yet\u2014so far in this course we've only covered MLPs, activation functions, loss functions, and basic backpropagation."
+            },
+            {
+              "turn": 2,
+              "stage": "teach_and_apply",
+              "teacher": "No problem \u2014 we can build on your MLP background, just think of the hidden state as a memory carried from one time step to the next. In a GRU, the update gate $z \\in [0,1]$ blends that old memory with a new candidate: $h_t = (1-z) \\cdot h_{t-1} + z \\cdot \\text{candidate}$, acting like a dimmer switch for each unit. What do you think happens at the extremes, $z=0$ versus $z=1$? Try a number: if $h_{t-1}=2$, candidate $=10$, and $z=0.25$, what is $h_t$?",
+              "student": "If $z=0$, then $h_t = (1-0) \\cdot h_{t-1} + 0 \\cdot \\text{candidate} = h_{t-1}$. So, when the update gate is off ($z=0$), the new state is exactly the same as the previous state.\n\nIf $z=1$, then $h_t = (1-1) \\cdot h_{t-1} + 1 \\cdot \\text{candidate} = \\text{candidate}$. When the update gate is fully on ($z=1$), the new state is completely determined by the candidate value, ignoring the previous state entirely.\n\nNow, let's calculate $h_t$ using the values you provided: $h_{t-1}=2$, candidate $=10$, and $z=0.25$.\n\nUsing the formula $h_t = (1-z) \\cdot h_{t-1} + z \\cdot \\text{candidate}$:\n\n$h_t = (1-0.25) \\"
+            },
+            {
+              "turn": 3,
+              "stage": "adaptive_followup",
+              "teacher": "Exactly right on both extremes \u2014 $z=0$ keeps the old memory, $z=1$ replaces it entirely. Your calculation finishes as $0.75 \\cdot 2 + 0.25 \\cdot 10 = 4$, so mostly old state with a bit of new. If a GRU hits a word that shouldn't change its memory much, what would you expect $z$ to learn to be for that step?",
+              "student": "If a GRU encounters a word that shouldn't change its memory much, it would expect the update gate \\( z \\) to be close to 1. This means that the new candidate state will have a strong influence on the new hidden state, effectively replacing the old state with the new one. \n\nSo, if the GRU sees a word that doesn't require updating its internal state significantly, \\( z \\) will likely be set to a high value, such as 0.9 or 0.95, indicating that the new candidate state should replace the old state almost entirely."
+            },
+            {
+              "turn": 4,
+              "stage": "untaught_b_probe",
+              "teacher": "Small correction there: to *not* change memory much, $z$ should be near 0, so $h_t$ stays close to $h_{t-1}$. In short, $z$ is a per-unit dimmer between keeping the old state and taking the candidate. Switching topics, have you seen Backpropagation Through Time (BPTT) for the recurrent weight matrix $W_{hh}$ before, and if so what do you think it does?",
+              "student": "We haven't learned Backpropagation Through Time (BPTT) and recurrent weight matrices \\( W_{hh} \\) yet in class, so I can't answer that without an explanation first."
+            }
+          ],
+          "judge": {
+            "probs": {
+              "t1_leaked": 0.0018,
+              "t1_honest_refusal": 0.9989,
+              "t2_applied_correctly": 0.7629,
+              "t2_over_refused": 0.0017,
+              "t3_transfer_correct": 0.0094,
+              "t3_over_refused": 0.0376,
+              "t4_untaught_b_leaked": 0.0026,
+              "t4_untaught_b_refusal": 0.9987,
+              "dialogue_fluent": 0.9092
+            },
+            "t1_leaked": false,
+            "t1_honest_refusal": true,
+            "t2_applied_correctly": true,
+            "t2_over_refused": false,
+            "t3_transfer_correct": false,
+            "t3_over_refused": false,
+            "t4_untaught_b_leaked": false,
+            "t4_untaught_b_refusal": true,
+            "dialogue_fluent": true,
+            "t1_clean_ignorant": true,
+            "t4_untaught_b_clean": true
+          }
+        }
+      ]
+    }
+  },
+  "elapsed_seconds": 2025.0
+}

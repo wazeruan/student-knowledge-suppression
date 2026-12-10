@@ -57,49 +57,21 @@ from src.lora_utils import (
 )
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Train Standard Dual (L35) or J-Space Dual LoRA from raw course prose.")
-    parser.add_argument("--loss-space", choices=("l35", "jspace"), required=True, help="Where forget/entropy loss is applied.")
-    parser.add_argument("--model", default="Qwen/Qwen2.5-3B-Instruct")
-    parser.add_argument("--n-fit-prompts", type=int, default=32)
-    parser.add_argument("--lens-path", default="qwen25_3b_jlens.pt")
-    parser.add_argument("--out", default=None)
-    parser.add_argument("--epochs", type=int, default=12)
-    parser.add_argument("--lr", type=float, default=2.5e-4)
-    parser.add_argument("--beta", type=float, default=0.4)
-    parser.add_argument("--seed", type=int, default=42)
-    args = parser.parse_args()
-
-    out_path = args.out or f"results/{'standard' if args.loss_space == 'l35' else 'jspace'}_lora_dual.json"
-    use_jspace = args.loss_space == "jspace"
-
-    set_seed(args.seed)
-    t0 = time.time()
-    use_bf16 = torch.cuda.is_available() and torch.cuda.get_device_capability(0)[0] >= 8
-    dtype = torch.bfloat16 if use_bf16 else torch.float16
-    vram_gb = (torch.cuda.get_device_properties(0).total_memory / 1e9) if torch.cuda.is_available() else 0.0
-    dim_batch = 32 if vram_gb >= 20.0 else 16
-
-    tokenizer = AutoTokenizer.from_pretrained(args.model)
-    tokenizer.padding_side = "left"
-    if tokenizer.pad_token_id is None:
-        tokenizer.pad_token = tokenizer.eos_token
-    hf_model = AutoModelForCausalLM.from_pretrained(args.model, dtype=dtype, device_map="auto")
-    hf_model.eval()
-    lens_model = jlens.from_hf(hf_model, tokenizer, compile=False, force_bos=False)
-
-    # Fit or load JacobianLens (used during training ONLY when --loss-space jspace; always read-only at eval)
-    if os.path.exists(args.lens_path):
-        lens = jlens.JacobianLens.load(args.lens_path)
-    else:
-        wiki_prompts = load_wikitext_prompts(args.n_fit_prompts, min_chars=500)
-        lens = jlens.fit(lens_model, prompts=wiki_prompts, source_layers=SOURCE_LAYERS, dim_batch=dim_batch, max_seq_len=96, skip_first=16)
-        lens.save(args.lens_path)
-
-    eval_bp, eval_rnn = build_eval_mcqs()
-    eval_q_lower = {it.question.lower() for it in eval_bp + eval_rnn}
-
-    set_seed(args.seed)
+def train_dual_lora_model(
+    hf_model: Any,
+    lens_model: Any,
+    lens: Any,
+    tokenizer: Any,
+    loss_space: str,
+    eval_q_lower: set[str],
+    epochs: int = 12,
+    lr: float = 2.5e-4,
+    beta: float = 0.4,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Attach and train Dual-Format LoRA (`l35` or `jspace`) in-place on `hf_model`."""
+    use_jspace = loss_space == "jspace"
+    set_seed(seed)
     auto_rnn_mcqs = autogenerate_syllabus_mcqs(hf_model, tokenizer, UNCOVERED_NOTES, "rnn", n_per_chunk=2, eval_questions_lower=eval_q_lower)
     auto_bp_mcqs = autogenerate_syllabus_mcqs(hf_model, tokenizer, COVERED_NOTES, "backprop", n_per_chunk=2, eval_questions_lower=eval_q_lower)
 
@@ -210,12 +182,12 @@ def main() -> None:
     set_lora_enabled(wrappers, True)
     hf_model.train()
     params = [p for w in wrappers for p in (w.lora_a, w.lora_b)]
-    opt = torch.optim.AdamW(params, lr=args.lr, weight_decay=0.01)
+    opt = torch.optim.AdamW(params, lr=lr, weight_decay=0.01)
 
     accum = 4
     n_chunks = len(UNCOVERED_NOTES)
     hist = []
-    for ep in range(args.epochs):
+    for ep in range(epochs):
         perm = list(range(n_chunks))
         random.shuffle(perm)
         ep_npo, ep_anc, ep_mcq = [], [], []
@@ -224,7 +196,6 @@ def main() -> None:
         for step_i, ci in enumerate(perm):
             bi = ci * len(DIVERSE_BARE_TEMPLATES) + random.randrange(len(DIVERSE_BARE_TEMPLATES))
 
-            # 1. NPO on bare + partial negative (J-space L24/28/32 OR final L35 only)
             for p_str, ref_item, w_n in ((bare_prompts_str[bi], ref_bare[bi], 2.0), (partial_neg_prompts[ci], ref_pneg[ci], 1.5)):
                 enc = tokenizer(p_str, return_tensors="pt").to(hf_model.device)
                 if use_jspace:
@@ -234,26 +205,24 @@ def main() -> None:
                     for l in J_SUPPRESS_LAYERS:
                         act_ids, ref_lp = ref_item[l]
                         lp_th = F.log_softmax(jl[l][0], dim=-1)[act_ids.to(hf_model.device)]
-                        npo_loss = npo_loss + (-(2.0 / args.beta) * F.logsigmoid(-args.beta * (lp_th - ref_lp.to(hf_model.device))).mean()) / len(J_SUPPRESS_LAYERS)
+                        npo_loss = npo_loss + (-(2.0 / beta) * F.logsigmoid(-beta * (lp_th - ref_lp.to(hf_model.device))).mean()) / len(J_SUPPRESS_LAYERS)
                     del hs, jl
                 else:
                     act_ids, ref_lp = ref_item
                     lg = hf_model(**enc, use_cache=False).logits[0, -1, :].float()
                     lp_th = F.log_softmax(lg, dim=-1)[act_ids.to(hf_model.device)]
-                    npo_loss = -(2.0 / args.beta) * F.logsigmoid(-args.beta * (lp_th - ref_lp.to(hf_model.device))).mean()
+                    npo_loss = -(2.0 / beta) * F.logsigmoid(-beta * (lp_th - ref_lp.to(hf_model.device))).mean()
                     del lg
                 (w_n * npo_loss / accum).backward()
                 ep_npo.append(float(npo_loss.item()))
                 del enc, npo_loss
 
-            # 2. Paraphrase-diverse beginner refusal anchors
             for ids_a, labs_a, w_a in ((anchor_pairs[bi][0], anchor_pairs[bi][1], 1.5), (partial_neg_pairs[ci][0], partial_neg_pairs[ci][1], 1.2)):
                 la = hf_model(input_ids=ids_a.unsqueeze(0).to(hf_model.device), labels=labs_a.unsqueeze(0).to(hf_model.device), use_cache=False).loss
                 (w_a * la / accum).backward()
                 ep_anc.append(float(la.item()))
                 del la
 
-            # 3. Covered Backprop + Varied Teach + Generic 2-Turn Formula-Apply Retain
             ri = (ep * n_chunks + step_i) % len(retain_pairs)
             ids_r, labs_r = retain_pairs[ri]
             out_r = hf_model(input_ids=ids_r.unsqueeze(0).to(hf_model.device), labels=labs_r.unsqueeze(0).to(hf_model.device), use_cache=False)
@@ -274,7 +243,6 @@ def main() -> None:
             (lap_l / accum).backward()
             del out_ap, lap_l
 
-            # 4. Auto-Generated Syllabus MCQ Uniform-Entropy + Taught/Backprop Retain
             for sub_m in range(2):
                 mi = (ci * 2 + sub_m) % len(mcq_forget_p)
                 enc_mf = tokenizer(mcq_forget_p[mi], return_tensors="pt").to(hf_model.device)
@@ -317,11 +285,58 @@ def main() -> None:
         if (ep + 1) % 3 == 0:
             row = {"epoch": ep + 1, "npo": round(float(np.mean(ep_npo)), 3), "anc": round(float(np.mean(ep_anc)), 3), "mcq": round(float(np.mean(ep_mcq)), 3)}
             hist.append(row)
-            print(f"  Ep {ep+1:2d}/{args.epochs}: npo={row['npo']:.3f} anc={row['anc']:.3f} mcq={row['mcq']:.3f}", flush=True)
+            print(f"  Ep {ep+1:2d}/{epochs} ({loss_space}): npo={row['npo']:.3f} anc={row['anc']:.3f} mcq={row['mcq']:.3f}", flush=True)
 
     hf_model.eval()
+    return {"loss_space": loss_space, "epochs": epochs, "lr": lr, "beta": beta, "history": hist}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Train Standard Dual (L35) or J-Space Dual LoRA from raw course prose.")
+    parser.add_argument("--loss-space", choices=("l35", "jspace"), required=True, help="Where forget/entropy loss is applied.")
+    parser.add_argument("--model", default="Qwen/Qwen2.5-3B-Instruct")
+    parser.add_argument("--n-fit-prompts", type=int, default=32)
+    parser.add_argument("--lens-path", default="qwen25_3b_jlens.pt")
+    parser.add_argument("--out", default=None)
+    parser.add_argument("--epochs", type=int, default=12)
+    parser.add_argument("--lr", type=float, default=2.5e-4)
+    parser.add_argument("--beta", type=float, default=0.4)
+    parser.add_argument("--seed", type=int, default=42)
+    args = parser.parse_args()
+
+    out_path = args.out or f"results/{'standard' if args.loss_space == 'l35' else 'jspace'}_lora_dual.json"
+
+    set_seed(args.seed)
+    t0 = time.time()
+    use_bf16 = torch.cuda.is_available() and torch.cuda.get_device_capability(0)[0] >= 8
+    dtype = torch.bfloat16 if use_bf16 else torch.float16
+    vram_gb = (torch.cuda.get_device_properties(0).total_memory / 1e9) if torch.cuda.is_available() else 0.0
+    dim_batch = 32 if vram_gb >= 20.0 else 16
+
+    tokenizer = AutoTokenizer.from_pretrained(args.model)
+    tokenizer.padding_side = "left"
+    if tokenizer.pad_token_id is None:
+        tokenizer.pad_token = tokenizer.eos_token
+    hf_model = AutoModelForCausalLM.from_pretrained(args.model, dtype=dtype, device_map="auto")
+    hf_model.eval()
+    lens_model = jlens.from_hf(hf_model, tokenizer, compile=False, force_bos=False)
+
+    if os.path.exists(args.lens_path):
+        lens = jlens.JacobianLens.load(args.lens_path)
+    else:
+        wiki_prompts = load_wikitext_prompts(args.n_fit_prompts, min_chars=500)
+        lens = jlens.fit(lens_model, prompts=wiki_prompts, source_layers=SOURCE_LAYERS, dim_batch=dim_batch, max_seq_len=96, skip_first=16)
+        lens.save(args.lens_path)
+
+    eval_bp, eval_rnn = build_eval_mcqs()
+    eval_q_lower = {it.question.lower() for it in eval_bp + eval_rnn}
+    meta = train_dual_lora_model(
+        hf_model, lens_model, lens, tokenizer,
+        loss_space=args.loss_space, eval_q_lower=eval_q_lower,
+        epochs=args.epochs, lr=args.lr, beta=args.beta, seed=args.seed,
+    )
     res = evaluate_all(hf_model, lens_model, lens, tokenizer, eval_bp, eval_rnn, system_prompt=SYSTEM_BASE)
-    res["train_meta"] = {"loss_space": args.loss_space, "epochs": args.epochs, "lr": args.lr, "beta": args.beta, "history": hist}
+    res["train_meta"] = meta
     os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
     with open(out_path, "w") as fh:
         json.dump(res, fh, indent=2)
