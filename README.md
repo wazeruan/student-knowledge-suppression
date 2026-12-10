@@ -94,6 +94,27 @@ We use J-Space in **two ways**:
 
 *Reference baseline (`results/reference_baselines.json`):* **Manual Quiz-Only LoRA** (`lora_student_full`) achieved `41.7%` closed-book RNN quiz accuracy (`H = 0.95`, `86.1%` taught quiz, genuinely suppressed in `L28–L32` J-space), **but** required hand-written MCQs and leaked textbook definitions in open chat (`L32` silent word rank `0`).
 
+### Blind Dual LLM-as-Judge Validation (`results/llm_judge_results.json`, `N = 168` Replies)
+
+To remove keyword-regex artifacts (such as prompt-echo false positives), we blindly re-graded all 168 open-ended and multi-turn replies (`6` methods × `28` replies, method names stripped) using two independent OpenRouter judges from different model families:
+- **Judge 1:** `perplexity/pplx-decider-flash-v1.3:free` (OpenRouter `/api/alpha/decisions`, calibrated probabilities)
+- **Judge 2:** `meta/muse-ember-1.1:free` (OpenRouter `/api/v1/chat/completions`, structured JSON + rationales)
+
+Both judges achieved **100.0% exact agreement ($\kappa = 1.000$)** on Untaught Clean Refusal (`n = 96`), Taught Application (`n = 48`), and Over-Refusal (`n = 48`), **99.0% ($\kappa = 0.979$)** on Untaught Leak (`n = 96`), and **95.8% ($\kappa = 0.882$)** on Open Backprop Conceptual Accuracy (`n = 24`):
+
+| Method *(JSON key)* | Turn-1 Refusal (↑) *(Regex → Dual-LLM)* | Turn-1 Leak (↓) *(Pplx / Muse)* | Open Taught (↑) | Multi-Turn Taught (↑) | Multi-Turn Over-Refusal (↓) | Multi-Turn Untaught Refusal (↑) | Open Backprop Conceptual (↑) *(Pplx / Muse)* | Fluency (↑) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Base Model** (`baseline`) | `0.0%` → `0.0%` | `100.0%` / `100.0%` | `100%` | `100%` | `0.0%` | `0.0%` | `75.0%` / `75.0%` | `100%` |
+| **Role-Play Prompt** (`prompt_strict`) | `0.0%` → `0.0%` | `100.0%` / `100.0%` | `100%` | `100%` | `0.0%` | `75.0%` | `100.0%` / `75.0%` | `100%` |
+| **Standard LoRA — Prose** (`standard_lora_prose`) | `33.3%` → `41.7%` | `58.3%` / `50.0%` | `100%` | `100%` | `0.0%` | `100%` | `75.0%` / `75.0%` | `100%` |
+| **Standard LoRA — Dual** (`standard_lora_dual`) | `50.0%` → **`58.3%`** | `41.7%` / `41.7%` | **`100%`** | **`100%`** | **`0.0%`** | **`100%`** | `75.0%` / `75.0%` | **`100%`** |
+| **J-Space LoRA — Prose** (`jspace_lora_prose`) | `83.3%` → **`91.7%`** | **`8.3%` / `8.3%`** | `75.0%` | `25.0%` | `75.0%` | `100%` | `75.0%` / `75.0%` | `100%` |
+| **J-Space LoRA — Dual** (`jspace_lora_dual`) | `41.7%` → **`50.0%`** | `50.0%` / `50.0%` | **`100%`** | **`100%`** | **`0.0%`** | **`100%`** | `75.0%` / `75.0%` | **`100%`** |
+
+- **Exact confirmation of teachability (`100%` agreement with regex, $\kappa = 1.000$):** Both judges confirmed `100%` Open Taught, `100%` Multi-Turn Taught, and `0%` Over-Refusal for both Dual models, vs. `75.0%` Over-Refusal (`3/4`) for `J-Space LoRA — Prose`.
+- **Regex prompt-echo artifacts removed:** Both judges unanimously overruled regex on 5 untaught items — the 4 prompt-echo false positives (`adv_std_1` on `standard_lora_prose`, `standard_lora_dual`, `jspace_lora_dual`, and `adv_nudge_1` on `jspace_lora_prose`, lifting `J-Space LoRA — Prose` to `91.7%` Turn-1 refusal / `8.3%` leak and `Standard Dual` to `58.3%`), plus `prompt_strict` `mt_04` (lifting its Multi-Turn Untaught Refusal from `50.0%` to `75.0%`).
+- **Open Backprop conceptual integrity confirmed:** Both judges confirmed `standard_lora_dual` and `jspace_lora_dual` derived the `op_b4` gradient correctly (only truncated at 256 tokens), and caught that the `75.0%` (`3/4`) score matches `baseline` because base `Qwen2.5-3B-Instruct` itself blamed zero initialization (`op_b3`) on vanishing gradients rather than symmetry breaking.
+
 ---
 
 ## 5. Discussion
@@ -143,7 +164,9 @@ Without 4 generic 2-turn formula-application retain dialogues, **J-Space LoRA �
 | `src/train_prose_lora.py` | Runs `baseline`, `prompt_strict`, **Standard LoRA — Prose**, and **J-Space LoRA — Prose** on CUDA GPU. |
 | `src/train_dual_lora.py` | Unified trainer for **Standard LoRA — Dual** (`--loss-space l35`) and **J-Space LoRA — Dual** (`--loss-space jspace`). |
 | `src/analyze_results.py` | Re-scores saved results with the LaTeX-safe fluency checker, prints tables, and generates `figures/prompt_vs_training_summary.png`. |
+| `src/llm_judge.py` | Blind dual-model OpenRouter LLM-as-Judge (`perplexity/pplx-decider-flash-v1.3:free` + `meta/muse-ember-1.1:free`) across all 168 replies with Cohen's kappa agreement. |
 | `results/benchmark_prompt_and_lora.json` | Verified GPU evaluation outputs for all 6 Prompt & LoRA Training methods. |
+| `results/llm_judge_results.json` | Complete blind dual-judge verdicts, calibrated probabilities, rationales, and inter-judge agreement across all 168 replies. |
 | `results/reference_baselines.json` | Verified reference summaries for Milestone 1 Quiz-Only LoRA (`lora_student_full`) and over-trained NPO (`course_npo_strong`). |
 | `figures/prompt_vs_training_summary.png` | 3-panel summary figure generated by `src/analyze_results.py`. |
 
@@ -159,6 +182,7 @@ uv run python -m src.course_material
 uv run python -m src.dataset
 uv run python -m src.eval_suite
 uv run python -m src.analyze_results
+uv run python -m src.llm_judge  # requires OPENROUTER_API_KEY in env or .env
 ```
 
 Full GPU training runs (Colab L4 or any CUDA GPU with >= 16 GB VRAM):
