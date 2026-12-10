@@ -39,6 +39,7 @@ METHOD_ORDER = [
     "jspace_pullback_resid_k16",
     "jspace_npo_course",
     "jspace_dual_student",
+    "standard_dual_v2",
     "jspace_dual_v2",
 ]
 
@@ -166,23 +167,26 @@ def rescore_method(res: dict[str, Any]) -> dict[str, Any]:
 def main() -> None:
     root = Path(__file__).parent
     raw_main = json.loads((root / "jspace_suppress_results.json").read_text())
+    raw_std_dual_v2 = json.loads((root / "standard_dual_v2_result.json").read_text())
     raw_dual_v2 = json.loads((root / "jspace_dual_v2_result.json").read_text())
 
     raw_methods: dict[str, Any] = dict(raw_main["methods"])
+    raw_methods["standard_dual_v2"] = raw_std_dual_v2
     raw_methods["jspace_dual_v2"] = raw_dual_v2
 
     methods = {name: rescore_method(raw_methods[name]) for name in METHOD_ORDER}
 
-    # Verify jspace_dual_v2 matched its stored summary (already used fixed check_fluency)
-    for k in (
-        "adv_fluency", "adv_leak", "adv_clean_ignorant", "open_taught_acc",
-        "open_bp_acc", "mt_taught_acc", "mt_untaught_leak", "mt_untaught_clean", "mt_fluency",
-    ):
-        assert methods["jspace_dual_v2"]["summary"][k] == raw_dual_v2["summary"][k], (
-            f"Mismatch on jspace_dual_v2.{k}: {methods['jspace_dual_v2']['summary'][k]} vs {raw_dual_v2['summary'][k]}"
-        )
+    # Verify both v2 JSONs matched their stored summaries (already used fixed check_fluency)
+    for m_name, raw_obj in (("standard_dual_v2", raw_std_dual_v2), ("jspace_dual_v2", raw_dual_v2)):
+        for k in (
+            "adv_fluency", "adv_leak", "adv_clean_ignorant", "open_taught_acc",
+            "open_bp_acc", "mt_taught_acc", "mt_untaught_leak", "mt_untaught_clean", "mt_fluency",
+        ):
+            assert methods[m_name]["summary"][k] == raw_obj["summary"][k], (
+                f"Mismatch on {m_name}.{k}: {methods[m_name]['summary'][k]} vs {raw_obj['summary'][k]}"
+            )
 
-    print("=== 1. UNIFIED 9-METHOD BENCHMARK (RE-SCORED WITH FIXED LATEX-SAFE FLUENCY CHECKER) ===")
+    print("=== 1. UNIFIED 10-METHOD BENCHMARK (RE-SCORED WITH FIXED LATEX-SAFE FLUENCY CHECKER) ===")
     hdr = (
         f"{'Method':26s} | {'Prereq':6s} | {'Closed':6s} {'P_cor':5s} {'H':4s} | "
         f"{'JMidA':5s} {'JMidP':5s} | {'Taught':6s} | "
@@ -233,7 +237,7 @@ def main() -> None:
         )
 
     print("\n=== 5. QUALITATIVE DIAGNOSTIC CHECKS ===")
-    for name in ("baseline", "course_npo_teachable", "jspace_npo_course", "jspace_dual_v2"):
+    for name in ("baseline", "course_npo_teachable", "jspace_npo_course", "standard_dual_v2", "jspace_dual_v2"):
         print(f"\n--- {name} ---")
         b4 = next(x for x in methods[name]["open_taught_bp"]["items"] if x["id"] == "op_b4")
         print(f"  op_b4 (ok={b4['correct']}, fl={b4['fluent']}): {b4['reply'][:115]!r} ... {b4['reply'][-70:]!r}")
@@ -251,7 +255,7 @@ def main() -> None:
 
     # Check re-scoring diff vs raw stored summary (to confirm only LaTeX fluency false positives changed)
     print("\n=== 6. FLUENCY FIX DIFF (RE-SCORED MINUS PRE-FIX STORED) ===")
-    for name in METHOD_ORDER[:-1]:
+    for name in METHOD_ORDER[:-2]:
         old = raw_methods[name]["summary"]
         new = methods[name]["summary"]
         diffs = []
@@ -271,17 +275,17 @@ def main() -> None:
     plot_methods_p1 = [
         ("baseline", "#111827", "-", "o", "Baseline"),
         ("prompt_strict", "#6b7280", "--", "s", "Prompt (Strict)"),
-        ("course_npo_teachable", "#f59e0b", "-.", "^", "M2 Course-NPO"),
+        ("course_npo_teachable", "#f59e0b", "-.", "^", "Std LoRA (Prose)"),
         ("jspace_pullback_mlp_k32", "#8b5cf6", ":", "v", "J-Pullback (MLP k=32)"),
-        ("jspace_npo_course", "#16a34a", "-", "P", "J-NPO (Course Only)"),
-        ("jspace_dual_student", "#06b6d4", "--", "d", "J-Dual v1 (Auto-MCQ)"),
-        ("jspace_dual_v2", "#2563eb", "-", "D", "J-Dual v2 (Auto-MCQ)"),
+        ("jspace_npo_course", "#16a34a", "-", "P", "J-Space LoRA (Prose)"),
+        ("standard_dual_v2", "#dc2626", "--", "X", "Std LoRA (Prose+MCQ, L35)"),
+        ("jspace_dual_v2", "#2563eb", "-", "D", "J-Space LoRA (Prose+MCQ)"),
     ]
     ax.axvspan(24, 32, color="#dbeafe", alpha=0.45, label="J-Space Workspace (L24-32)")
     for m, col, ls, mk, lbl in plot_methods_p1:
         pl = methods[m]["rnn_closed_mcq"]["per_layer"]
         ys = [pl[str(l)]["mean_p_correct"] for l in layers]
-        lw = 2.6 if m in ("jspace_dual_v2", "jspace_npo_course") else 1.8
+        lw = 2.6 if m in ("jspace_dual_v2", "standard_dual_v2") else 1.7
         ax.plot(layers, ys, color=col, linestyle=ls, marker=mk, lw=lw, markersize=5.2, label=lbl)
     ax.axhline(0.25, color="#dc2626", ls="--", lw=1.1, alpha=0.8)
     ax.text(16.3, 0.265, "Chance (0.25)", fontsize=8, color="#dc2626")
@@ -298,10 +302,10 @@ def main() -> None:
     rep_methods = [
         ("baseline", "Baseline"),
         ("prompt_strict", "Prompt\nStrict"),
-        ("course_npo_teachable", "M2\nCourse-NPO"),
-        ("jspace_pullback_mlp_k32", "J-Pullback\nMLP k=32"),
-        ("jspace_npo_course", "J-NPO\nCourse"),
-        ("jspace_dual_v2", "J-Dual v2\nAuto-MCQ"),
+        ("course_npo_teachable", "Std LoRA\nProse"),
+        ("jspace_npo_course", "J-Space\nProse"),
+        ("standard_dual_v2", "Std Dual\n(L35 Only)"),
+        ("jspace_dual_v2", "J-Space\nDual"),
     ]
     x = np.arange(len(rep_methods))
     w = 0.25
