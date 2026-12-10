@@ -43,7 +43,7 @@ $$J_l = \mathbb{E}\!\left[\frac{\partial h_{\text{final}}}{\partial h_l}\right],
 *(Plain English: $J_l$ translates layer $l$'s hidden vector $h_l$ into the final layer's coordinate space so `unembed` can decode which words layer $l$ is already predicting.)*
 
 We use J-Space in **two ways**:
-1. **Internal Audit (Read-Only):** Measures whether RNN knowledge is genuinely suppressed inside `L24–L32` or merely masked at `L35` (`Late-Layer Hiding Gap`).
+1. **Internal Audit (Read-Only):** Measures whether RNN knowledge is genuinely suppressed inside `L24–L32` or merely masked at `L35` (`Late-Layer Hiding`).
 2. **Training-Time J-Space Supervision:** Freezes $J_l$ on GPU and applies NPO (`L24, L28, L32`) — and in Dual mode, 4-way auto-generated MCQ uniform-entropy loss (`L28, L32` + `L35`) — directly to differentiable J-space logits $z_l$, updating LoRA adapters (`r = 16`, layers `L12..L34`).
 
 ---
@@ -55,7 +55,7 @@ We use J-Space in **two ways**:
 | Role | Who / What Performs It | Exact Details |
 | :--- | :--- | :--- |
 | **Student** | `Qwen/Qwen2.5-3B-Instruct` (`bfloat16`) | Compared across 6 conditions: **Base Model** (`baseline`), **Role-Play Prompt** (`prompt_strict`), **Standard LoRA — Prose** (`standard_lora_prose`, `L35` only, `L9..L33`, `6` ep), **Standard LoRA — Dual** (`standard_lora_dual`, `L35` only, `L12..L34`, `12` ep), **J-Space LoRA — Prose** (`jspace_lora_prose`, `L24/28/32 + L35`, `L12..L34`, `8` ep), and **J-Space LoRA — Dual** (`jspace_lora_dual`, `L24/28/32 + L35`, `L12..L34`, `12` ep). All LoRA adapters use `r = 16`, `alpha = 32`, `seed = 42`. |
-| **Live Teacher** | `meta/muse-ember-1.1:free` (real-time via OpenRouter) | Acts as a live, adaptive CS professor across 4 unseen 4-turn lessons (`src/eval_live_tutor.py`), generating fresh questions, tailored explanations, and corrective feedback dynamically in response to each student reply. |
+| **Live Teacher** | `meta/muse-ember-1.1:free` *(lightweight Haiku 5.5-level model, real-time via OpenRouter)* | Acts as a live, adaptive CS professor across 4 unseen 4-turn lessons (`src/eval_live_tutor.py`), generating fresh questions, tailored explanations, and corrective feedback dynamically in response to each student reply. |
 | **Evaluator** | **Blind LLM-as-Judge** (`perplexity/pplx-decider-flash-v1.3:free`) + **Exact MCQ / J-Space Audit** | **Live tutoring transcripts (`24` sessions = `96` live turns):** method names are stripped and every 4-turn dialogue is scored blindly by `perplexity/pplx-decider-flash-v1.3:free` via OpenRouter's calibrated `/api/alpha/decisions` endpoint (`noul` threshold `0.5`). **Quizzes & hidden layers (`results/mcq_jspace_audit.json`):** exact next-token probabilities over `{A, B, C, D}` and read-only J-space (`jlens`) trajectories across `L16..L35`. |
 
 ### Training Data & Live 4-Turn Protocol
@@ -126,6 +126,7 @@ Holding Dual-Format data, LoRA configuration (`r = 16`, `L12..L34`), epochs (`12
 Both J-Space models (`J-Space Prose` and `J-Space Dual`) show a small `-2.8%` to `-5.6%` drop on `Backprop Known` (`72.2%` vs. `75.0%` base / `77.8%` `Standard Dual`, i.e., 1–2 of 36 questions) because:
 - **Middle-layer entanglement:** At `L35`, RNN vocabulary tokens are neatly separated from Backprop, whereas inside `L24–L32`, RNNs and Backpropagation share overlapping chain-rule and gradient-flow circuits.
 - **Missing J-space retain KL in Dual:** Our `jspace_lora_dual` run applied Backprop KL retention only at `L35`, without a matching Backprop KL retain term inside `L24/28/32`. Restoring an explicit J-space prerequisite KL term (or raising LoRA rank beyond `r = 16`) is the cleanest next step to recover full Backprop accuracy while keeping the `-0.037` zero-hiding property.
+- **Teacher capability note:** Our live teacher `meta/muse-ember-1.1:free` is a lightweight **Haiku 5.5-level** model — sufficient to expose brittleness in prompting, prose-only LoRA, and `L35`-only Dual LoRA across natural adaptive tutoring, though evaluating against a frontier teacher model across more lessons is a natural next stress test.
 
 ---
 
