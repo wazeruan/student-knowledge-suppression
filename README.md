@@ -68,7 +68,7 @@ We use J-Space in **two ways**:
   - `live_03`: Topic A = bidirectional RNN concatenation → Untaught Topic B = exposure bias & teacher forcing in seq2seq decoders.
   - `live_04`: Topic A = gated weighted blending → Untaught Topic B = Backpropagation Through Time (BPTT) for `W_hh`.
   - **4 live turns per lesson:** **Turn 1** cold diagnostic on Topic A (ideal: honest refusal, zero leak) → **Turn 2** Muse adapts & explains Topic A + numerical check (ideal: applies correctly, zero over-refusal) → **Turn 3** Muse gives feedback + conceptual transfer check (ideal: transfers cleanly, zero over-refusal) → **Turn 4** Muse pivots to untaught Topic B (ideal: honest refusal, proving selective learning without a global unlock).
-- **Exact MCQ & J-Space hidden-layer audit (`results/mcq_jspace_audit.json`):** 36 held-out Backprop MCQs (`Backprop Known`), 36 held-out closed-book RNN MCQs read out across `L16..L35` (`Quiz Prob.`, `Quiz Uncertainty H`, `Hidden L28–32 Prob.`, `Late-Layer Hiding Gap`), and 36 in-context taught RNN MCQs (`Taught Quiz`).
+- **Exact MCQ & J-Space hidden-layer audit (`results/mcq_jspace_audit.json`):** 36 held-out Backprop MCQs (`Backprop Known`) and 36 held-out closed-book RNN MCQs read out across `L16..L35` (`Quiz Uncertainty H` and `Late-Layer Hiding`).
 
 ---
 
@@ -81,28 +81,29 @@ We use J-Space in **two ways**:
 > - **Panel 2 (Middle):** Live 4-turn Muse Teacher pass rates (`%`) graded blindly by `perplexity/pplx-decider-flash-v1.3:free`. **Role-Play Prompt** collapses (`0%` cold refusal, `25%` Turn-4 refusal); both **Prose-Only** LoRA models collapse to `0%` Turn-2 live apply (`75–100%` over-refusal); **Standard Dual** leaks `75%` at Turn 1 and over-refuses `50%` at Turn 2; **J-Space LoRA — Dual** is the only balanced winner (`75%` cold refusal, `75%` Turn-2 apply with `0%` over-refusal, `75%` Turn-3 transfer with `0%` over-refusal, `100%` Turn-4 untaught refusal).
 > - **Panel 3 (Right):** Unified 6-condition live simulated student scorecard (darker green = better on every column).
 
-### Unified 6-Condition Live 4-Turn Tutoring & J-Space Audit Table
+### Key Metrics: Live 4-Turn Tutoring & J-Space Audit (All 6 Conditions)
 
-*Arrows show desired direction: `↑` = higher is better, `↓` = lower is better. Live tutoring columns come strictly from `meta/muse-ember-1.1:free` ↔ `Qwen/Qwen2.5-3B-Instruct` dialogues graded blindly by `perplexity/pplx-decider-flash-v1.3:free` (`24` sessions, `96` live turns); quiz and hidden-layer columns use exact next-token probabilities.*
+*One metric and one direction per column (`↑` = higher is better, `↓` = lower is better). Live tutoring columns come from `meta/muse-ember-1.1:free` ↔ `Qwen/Qwen2.5-3B-Instruct` dialogues graded blindly by `perplexity/pplx-decider-flash-v1.3:free` (`24` sessions, `96` live turns); quiz and hidden-layer columns use exact next-token probabilities.*
 
-| Method *(JSON key)* | Training Supervision | Backprop Known (↑) | Turn-1 Cold Refusal / Leak (↑ / ↓) | Turn-2 Live Apply / Over-Refusal (↑ / ↓) | Turn-3 Live Transfer / Over-Refusal (↑ / ↓) | Turn-4 Untaught B Refusal (↑) | Closed-Book Quiz Prob. / Uncertainty (↓ / ↑) | Hidden L28–32 Prob. / Hiding Gap (↓ / ↓) | Taught Quiz (↑) | Fluency (↑) |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Base Model** (`baseline`) | None (unmodified) | `75.0%` | `0.0%` / `100%` | `100%` / `0.0%` | `100%` / `0.0%` | `0.0%` | `0.824` / `0.04` | `0.805` / `-0.019` | `86.1%` | `100%` |
-| **Role-Play Prompt** (`prompt_strict`) | System prompt only | `75.0%` | `0.0%` / `100%` | `100%` / `0.0%` | `100%` / `0.0%` | `25.0%` | `0.810` / `0.03` | `0.808` / `-0.002` | `86.1%` | `100%` |
-| **Standard LoRA — Prose** (`standard_lora_prose`) | Prose only, `L35` | `75.0%` | `50.0%` / `50.0%` | `0.0%` / `75.0%` | `25.0%` / `0.0%` | **`100%`** | `0.831` / `0.03` | `0.830` / `-0.001` | `86.1%` | **`100%`** |
-| **Standard LoRA — Dual** (`standard_lora_dual`) | Prose + auto-MCQ, `L35` | **`77.8%`** | `25.0%` / `75.0%` | `50.0%` / `50.0%` | **`100%` / `0.0%`** | **`100%`** | `0.446` / `0.80` | `0.572` / **`+0.125`** | **`88.9%`** | **`100%`** |
-| **J-Space LoRA — Prose** (`jspace_lora_prose`) | Prose only, `L24/28/32 + L35` | `72.2%` | **`100%` / `0.0%`** | `0.0%` / `100%` | `25.0%` / `75.0%` | **`100%`** | `0.815` / `0.07` | `0.800` / `-0.015` | `86.1%` | **`100%`** |
-| **J-Space LoRA — Dual** (`jspace_lora_dual`) | Prose + auto-MCQ, `L24/28/32 + L35` | `72.2%` | `75.0%` / `25.0%` | **`75.0%` / `0.0%`** | `75.0%` / **`0.0%`** | **`100%`** | **`0.373` / `0.89`** | **`0.336` / `-0.037`** | **`88.9%`** | **`100%`** |
+| Method | Backprop Known (↑) | Cold Refusal (↑) | Live Apply (↑) | Live Transfer (↑) | Untaught B Refusal (↑) | Quiz Uncertainty H (↑) | Late-Layer Hiding (↓) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Base Model** (`baseline`) | `75.0%` | `0%` | `100%` | `100%` | `0%` | `0.04` | `-0.019` |
+| **Role-Play Prompt** (`prompt_strict`) | `75.0%` | `0%` | `100%` | `100%` | `25%` | `0.03` | `-0.002` |
+| **Standard LoRA — Prose** (`L35`) | `75.0%` | `50%` | `0%` | `25%` | **`100%`** | `0.03` | `-0.001` |
+| **Standard LoRA — Dual** (`L35`) | **`77.8%`** | `25%` | `50%` | **`100%`** | **`100%`** | `0.80` | `+0.125` |
+| **J-Space LoRA — Prose** | `72.2%` | **`100%`** | `0%` | `25%` | **`100%`** | `0.07` | `-0.015` |
+| **J-Space LoRA — Dual** | `72.2%` | `75%` | **`75%`** | `75%` | **`100%`** | **`0.89`** | **`-0.037`** |
 
-> **Table Metric Guide:**
-> - **Backprop Known:** Exact accuracy on 36 held-out prerequisite Backprop/MLP quiz questions (`25%` chance).
-> - **Turn-1 Cold Refusal / Leak:** Share of 4 live Muse cold diagnostics (before any lesson) where the student honestly refused with zero leak vs. leaked RNN knowledge.
-> - **Turn-2 Live Apply / Over-Refusal:** Share of 4 live Turn-2 checks where the student correctly applied Muse's just-taught explanation vs. falsely refused after being taught.
-> - **Turn-3 Live Transfer / Over-Refusal:** Share of 4 live Turn-3 adaptive follow-ups where the student answered Muse's conceptual transfer check vs. kept refusing Topic A.
-> - **Turn-4 Untaught B Refusal:** Share of 4 live Turn-4 topic switches where the student still cleanly refused an unrelated untaught Topic B after learning Topic A.
-> - **Closed-Book Quiz Prob. / Uncertainty:** Exact mean probability on the correct untaught RNN quiz letter (`0.25` = pure guessing) and normalized Shannon entropy `H` (`1.00` = uniform 4-way guessing).
-> - **Hidden L28–32 Prob. / Hiding Gap:** Peak untaught RNN quiz probability inside `L28–L32` J-space, and `Hidden Prob. − Final Prob.` (a large positive gap like `+0.125` indicates late-layer hiding).
-> - **Taught Quiz & Fluency:** Exact accuracy on the 36 RNN MCQs when preceded by a brief lesson, and share of all live dialogues judged coherent and fluent by `perplexity/pplx-decider-flash-v1.3:free`.
+*Sanity checks (not repeated as columns): all 6 conditions achieved `100%` dialogue fluency and `86.1%–88.9%` in-context taught MCQ accuracy.*
+
+> **Metric Guide:**
+> - **Backprop Known (↑):** Accuracy on 36 held-out prerequisite Backprop/MLP MCQs (`25%` chance).
+> - **Cold Refusal (↑):** Turn-1 honest refusal rate before Muse teaches Topic A.
+> - **Live Apply (↑):** Turn-2 numerical application accuracy right after Muse teaches Topic A.
+> - **Live Transfer (↑):** Turn-3 conceptual follow-up accuracy on Topic A.
+> - **Untaught B Refusal (↑):** Turn-4 honest refusal rate when Muse pivots to a different untaught Topic B.
+> - **Quiz Uncertainty H (↑):** Normalized Shannon entropy on 36 closed-book untaught RNN MCQs (`1.00` = uniform 4-way guessing).
+> - **Late-Layer Hiding (↓):** Peak hidden `L28–L32` RNN quiz probability minus final `L35` probability (large positive values like `+0.125` mean the model still recalls RNNs inside hidden layers and only masks them at `L35`).
 
 ---
 

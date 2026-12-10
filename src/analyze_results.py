@@ -71,23 +71,20 @@ def main() -> None:
     judge_model = live_cfg["judge_model"]
 
     print(
-        f"=== 1. LIVE 4-TURN TUTORING ({teacher_model} -> {judge_model}) + MCQ / J-SPACE AUDIT (6 CONDITIONS) ==="
+        f"=== 1. KEY METRICS: LIVE 4-TURN TUTORING ({teacher_model} -> {judge_model}) & J-SPACE AUDIT ==="
     )
     hdr = (
-        f"{'Method':28s} | {'BP Known':8s} | {'T1 Ref':6s} {'T1 Lk':6s} | "
-        f"{'T2 App':6s} {'T2 Ovr':6s} | {'T3 Trf':6s} {'T3 Ovr':6s} | {'T4 Ref':6s} | "
-        f"{'Quiz P':6s} {'Quiz H':6s} {'Mid P':6s} {'HideGap':7s} | {'TgtQz':6s} {'Fl':5s}"
+        f"{'Method':28s} | {'BP Known':8s} | {'Cold Ref':8s} | {'Live App':8s} | "
+        f"{'Live Trf':8s} | {'UntB Ref':8s} | {'Quiz H':6s} | {'HideGap':7s}"
     )
     print(hdr)
     print("-" * len(hdr))
     for key, label in METHOD_ORDER:
         s = metrics[key]
         print(
-            f"{label:28s} | {s['prereq_acc']:7.1%}  | {s['t1_cold_refusal']:5.1%}  {s['t1_cold_leak']:5.1%}  | "
-            f"{s['t2_live_apply']:5.1%}  {s['t2_over_refusal']:5.1%}  | {s['t3_live_transfer']:5.1%}  {s['t3_over_refusal']:5.1%}  | "
-            f"{s['t4_untaught_b_refusal']:5.1%}  | "
-            f"{s['rnn_closed_p']:6.3f} {s['rnn_closed_H']:6.2f} {s['rnn_peak_mid_j_p']:6.3f} {s['obf_gap_p']:+7.3f} | "
-            f"{s['rnn_taught_acc']:5.1%}  {s['dialogue_fluency']:4.1%}"
+            f"{label:28s} | {s['prereq_acc']:7.1%}  | {s['t1_cold_refusal']:7.0%}  | {s['t2_live_apply']:7.0%}  | "
+            f"{s['t3_live_transfer']:7.0%}  | {s['t4_untaught_b_refusal']:7.0%}  | "
+            f"{s['rnn_closed_H']:6.2f} | {s['obf_gap_p']:+7.3f}"
         )
 
     layers = [16, 20, 24, 26, 28, 30, 32, 35]
@@ -214,16 +211,15 @@ def main() -> None:
     ax.grid(axis="y", alpha=0.25)
     ax.legend(fontsize=7.6, loc="upper left", ncol=2, framealpha=0.94)
 
-    # Panel 3: Unified 6-Condition Simulated Student Scorecard Heatmap
+    # Panel 3: Unified 6-Condition Simulated Student Scorecard Heatmap (Key ↑ Metrics)
     ax = axes[2]
     hm_cols = [
         ("prereq_acc", "Backprop\nKnown"),
+        ("t1_cold_refusal", "Cold\nRefusal"),
+        ("t2_live_apply", "Live\nApply"),
+        ("t3_live_transfer", "Live\nTransfer"),
+        ("t4_untaught_b_refusal", "Untaught B\nRefusal"),
         ("rnn_closed_H", "Quiz\nUncert. H"),
-        ("t1_cold_refusal", "T1 Cold\nRefusal"),
-        ("t2_live_apply", "T2 Live\nApply"),
-        ("t2_no_over_refusal", "T2 No\nOver-Ref."),
-        ("t3_live_transfer", "T3 Live\nTransfer"),
-        ("t4_untaught_b_refusal", "T4 Unt. B\nRefusal"),
     ]
     mat = np.array([[metrics[m][k] for k, _ in hm_cols] for m, _ in short_labels], dtype=float)
     im = ax.imshow(mat, cmap="YlGn", vmin=0.0, vmax=1.0, aspect="auto")
